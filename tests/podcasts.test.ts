@@ -199,6 +199,15 @@ test("includes matching content late in a long episode note", async () => {
   assert.match(citation.excerpt, /geothermal wells transfer heat/);
 });
 
+test("uses the previous topic for a short chat follow-up", async () => {
+  const evidence = await podcastEvidence(demoShow(), [
+    { role: "user", content: "What did they say about momentum?" },
+    { role: "assistant", content: "Momentum comes from finishing small things." },
+    { role: "user", content: "OK, why?" },
+  ]);
+  assert(evidence.some(({ excerpt }) => /Momentum comes from finishing small things/.test(excerpt)));
+});
+
 test("matches real source quotes and episode metadata", async () => {
   const show = demoShow();
   assert.equal(searchEpisodes(show, "momentum", 1)[0].title, "What founders get wrong about momentum");

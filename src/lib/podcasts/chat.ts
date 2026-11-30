@@ -8,9 +8,9 @@ type Citation = { id: string; episode: ListeningEpisode; excerpt: string; source
 export type PodcastReply = { text: string; citations: Citation[]; mode: "ai" | "source" };
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-const commonWords = new Set(("an as at be by do if in is it my no or so up us we about after all any are been can could did does for from had has have here how into its me more most " +
+const commonWords = new Set(("an as at be by do if in is it my no ok or so up us we about after all any are been can could did does for from had has have here how into its me more most okay " +
   "of on out podcast said say search should some than that the their them then there these they this those through to was " +
-  "were what when where which who will with would you your episode episodes show tell talk talked find discussed").split(" "));
+  "were what when where which who why will with would you your episode episodes show tell talk talked find discussed").split(" "));
 
 function searchTerms(input: string) {
   return (input.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 2 && !commonWords.has(word));
@@ -22,9 +22,9 @@ function playable({ id, title, date, url, audio_url }: ReturnType<typeof searchE
 
 export async function podcastEvidence(show: Pick<Feed, "title" | "episodes">, messages: ChatMessage[]): Promise<Citation[]> {
   const question = messages.at(-1)?.content ?? "";
-  const earlier = messages.slice(0, -1).findLast((message) => message.role === "user");
   const words = searchTerms(question);
   const followUp = /\b(?:it|that|this|they|them|those|earlier|last one)\b/i.test(question) || words.length < 2;
+  const earlier = messages.slice(0, -1).findLast((message) => message.role === "user" && searchTerms(message.content).length > 0);
   const query = [...new Set([...words, ...(earlier && followUp ? searchTerms(earlier.content) : [])])].slice(0, 12).join(" ");
   if (!query) return [];
   const episodes = searchEpisodes(show, query, 4);

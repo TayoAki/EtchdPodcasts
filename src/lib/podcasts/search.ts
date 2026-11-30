@@ -10,6 +10,27 @@ function relevance(value: string, words: ReturnType<typeof terms>) {
   const lower = value.toLowerCase();
   return words.reduce((score, word) => score + Number(typeof word === "string" ? lower.includes(word) : word.test(lower)), 0);
 }
+
+export function searchExcerpt(text: string, query: string, limit: number) {
+  if (text.length <= limit) return text;
+  const words = terms(query);
+  const lower = text.toLowerCase();
+  let bestStart = 0;
+  let bestScore = relevance(text.slice(0, limit), words);
+  for (const word of words) {
+    const index = typeof word === "string" ? lower.indexOf(word) : lower.search(word);
+    if (index < 0) continue;
+    const start = Math.min(Math.max(0, index - Math.floor(limit / 3)), text.length - limit);
+    const score = relevance(text.slice(start, start + limit), words);
+    if (score > bestScore) {
+      bestStart = start;
+      bestScore = score;
+    }
+  }
+  const end = bestStart + limit;
+  return (bestStart ? "…" : "") + text.slice(bestStart, end).trim() + (end < text.length ? "…" : "");
+}
+
 function episodeResult(episode: Episode) {
   return { id: episode.id, title: episode.title, summary: episode.summary, date: episode.published, url: episode.url, audio_url: episode.audio };
 }

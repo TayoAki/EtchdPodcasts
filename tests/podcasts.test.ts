@@ -184,6 +184,14 @@ test("retrieves two-letter topics as whole words", async () => {
   assert(evidence.every(({ episode }) => episode.id === relevant.id));
 });
 
+test("includes matching content late in a long episode note", async () => {
+  const sample = demoShow();
+  const episode = { ...sample.episodes[0], summary: "Introduction. ".repeat(200) + "We discuss how geothermal wells transfer heat." };
+  const [citation] = await podcastEvidence({ title: sample.title, episodes: [episode] },
+    [{ role: "user", content: "What did they say about geothermal wells?" }]);
+  assert.match(citation.excerpt, /geothermal wells transfer heat/);
+});
+
 test("matches real source quotes and episode metadata", async () => {
   const show = demoShow();
   assert.equal(searchEpisodes(show, "momentum", 1)[0].title, "What founders get wrong about momentum");

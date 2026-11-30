@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ListeningEpisode } from "./catalog";
-import { searchEpisodes, searchQuotes } from "./search";
+import { searchEpisodes, searchExcerpt, searchQuotes } from "./search";
 import type { Feed } from "./types";
 
 export type AudioClip = { start: number; end?: number };
@@ -30,13 +30,13 @@ export async function podcastEvidence(show: Pick<Feed, "title" | "episodes">, me
   const episodes = searchEpisodes(show, query, 4);
   const quotes = await searchQuotes(show, query, 6);
   const sources: Omit<Citation, "id">[] = quotes.map(({ text, timestamp_seconds: start, end_seconds: end, episode, source }) => ({
-    episode: playable(episode), excerpt: text.slice(0, 900), source,
+    episode: playable(episode), excerpt: searchExcerpt(text, query, 900), source,
     ...(episode.audio_url && start !== null && Number.isFinite(start) && start >= 0
       ? { clip: { start, ...(end !== null && Number.isFinite(end) && end > start ? { end } : {}) } }
       : {}),
   }));
   for (const episode of episodes) sources.push({
-    episode: playable(episode), excerpt: (episode.summary || episode.title).slice(0, 1200), source: "RSS show notes",
+    episode: playable(episode), excerpt: searchExcerpt(episode.summary || episode.title, query, 1200), source: "RSS show notes",
   });
   return sources.map((source, index) => ({ ...source, id: "source-" + (index + 1) }));
 }

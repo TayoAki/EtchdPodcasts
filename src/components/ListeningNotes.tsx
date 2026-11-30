@@ -5,6 +5,7 @@ import { Download, Play } from "lucide-react";
 import { captureMoment, changeNote, cueLabel, notePrefix, notesMarkdown, readNotes, type ListeningNote } from "@/lib/podcasts/listening-notes";
 import type { ListeningEpisode } from "@/lib/podcasts/catalog";
 import type { AudioClip } from "@/lib/podcasts/chat";
+import { api, problem } from "@/lib/podcasts/client";
 
 export function useListeningNotes(slug: string) {
   const [notes, setNotes] = useState<ListeningNote[]>([]);
@@ -45,6 +46,15 @@ export function useListeningNotes(slug: string) {
 export function ListeningNotes({ slug, show, book, play }: {
   slug: string; show: string; book: ReturnType<typeof useListeningNotes>; play: (episode: ListeningEpisode, clip: AudioClip) => void;
 }) {
+  const [replayError, setReplayError] = useState("");
+  async function replay(note: ListeningNote) {
+    setReplayError("");
+    try {
+      const { episode } = await api<{ episode: ListeningEpisode | null }>("?" + new URLSearchParams({ episodes: slug, id: note.episode.id }));
+      if (episode && !episode.audio) throw new Error("Audio is unavailable for this episode.");
+      play(episode ?? { ...note.episode, summary: "", published: "" }, note.clip);
+    } catch (err) { setReplayError(problem(err)); }
+  }
   function download() {
     const text = notesMarkdown(show, slug, book.notes, location.origin);
     const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
@@ -57,10 +67,11 @@ export function ListeningNotes({ slug, show, book, play }: {
       <p>Saved in this browser on this device. Export a copy to keep your notes and replay links.</p></div>
       {book.notes.length > 0 && <button className="button outline small" onClick={download}><Download size={16}/> Export Markdown</button>}</div>
     {book.error && <p role="alert" className="status-message error">{book.error}</p>}
+    {replayError && <p role="alert" className="status-message error">{replayError}</p>}
     {!book.notes.length && <p className="muted">Play an episode and choose <strong>Save moment</strong> to keep the last 30 seconds and add a note.</p>}
     {book.notes.map((note) => <article key={note.id} className="notebook-note">
       <h3>{note.episode.title}</h3>
-      <button type="button" className="button outline small" onClick={() => play({ ...note.episode, summary: "", published: "" }, note.clip)}>
+      <button type="button" className="button outline small" onClick={() => void replay(note)}>
         <Play size={14}/> Replay {cueLabel(note.clip)}</button>
       {book.editing?.id === note.id ? <form className="field-grid" onSubmit={(event) => {
         event.preventDefault();

@@ -10,7 +10,7 @@ import { hasDatabase, db } from "@/lib/podcasts/db";
 import { flushMail } from "@/lib/podcasts/mail";
 import { webUrl } from "@/lib/podcasts/public-http";
 import { isHlsAudio, placements } from "@/lib/podcasts/types";
-import { episodePage } from "@/lib/podcasts/catalog";
+import { episodePage, replayEpisode } from "@/lib/podcasts/catalog";
 import { podcastGraph } from "@/lib/podcasts/graph";
 import { podcastReply } from "@/lib/podcasts/chat";
 import { clientIp, limited } from "@/lib/rate-limit";
@@ -188,6 +188,10 @@ export async function GET(request: NextRequest) {
       const offset = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).parse(query.get("offset") ?? "0");
       const show = await podcastCatalog(name);
       if (!show) throw new PodcastError("Podcast not found.", 404);
+      if (query.has("id")) {
+        const episode = replayEpisode(show.episodes, id.parse(query.get("id")));
+        return json({ episode: episode ? episodePage([episode]).episodes[0] : null });
+      }
       return json(episodePage(show.episodes, term, offset));
     }
     if (query.has("public")) {

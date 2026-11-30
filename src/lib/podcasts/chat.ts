@@ -16,8 +16,8 @@ function searchTerms(input: string) {
   return (input.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 2 && !commonWords.has(word));
 }
 
-function playable({ id, title, date, url, audio_url }: ReturnType<typeof searchEpisodes>[number]): ListeningEpisode {
-  return { id, title, published: date, url, audio: audio_url, summary: "" };
+function playable({ id, title, date, url, audio_url, audio_kind }: ReturnType<typeof searchEpisodes>[number]): ListeningEpisode {
+  return { id, title, published: date, url, audio: audio_url, audioKind: audio_kind, summary: "" };
 }
 
 export async function podcastEvidence(show: Pick<Feed, "title" | "episodes">, messages: ChatMessage[]): Promise<Citation[]> {

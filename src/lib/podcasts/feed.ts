@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { downloadPublic, webUrl } from "./public-http";
-import type { Episode, Feed, PersonCredit, Segment } from "./types";
+import { isHlsAudio, type Episode, type Feed, type PersonCredit, type Segment } from "./types";
 
 type Element = Record<string, unknown>;
 const obj = (value: unknown): Element => value && typeof value === "object" && !Array.isArray(value) ? value as Element : {};
@@ -18,14 +18,17 @@ const timedTranscript = /vtt|srt|subrip/i;
 function enclosureAudio(input: unknown, feedUrl: string) {
   const choices = list(input).map((raw) => {
     const enclosure = obj(raw);
-    return { url: webUrl(string(enclosure["@_url"]), feedUrl), type: string(enclosure["@_type"]).split(";")[0].trim().toLowerCase() };
-  }).filter(({ url }) => url);
-  const typed = choices.find(({ type }) => type.startsWith("audio/"));
-  if (typed) return typed.url;
-  const fallback = choices.find(({ type, url }) =>
-    (!type || type.startsWith("video/") || ["application/octet-stream", "application/ogg", "application/vnd.apple.mpegurl", "application/x-mpegurl"].includes(type))
-      && !/\.(?:apng|avif|gif|ico|jpe?g|png|svg|webp)$/i.test(new URL(url).pathname));
-  return fallback?.url ?? "";
+    const audio = webUrl(string(enclosure["@_url"]), feedUrl);
+    const type = string(enclosure["@_type"]).split(";")[0].trim().toLowerCase();
+    const hls = /^(?:application|audio)\/(?:vnd\.apple\.|x-)?mpegurl$/.test(type) || isHlsAudio({ audio });
+    return { audio, type, hls };
+  }).filter(({ audio, type }) => audio && !type.startsWith("image/") &&
+    !/\.(?:apng|avif|gif|ico|jpe?g|png|svg|webp)$/i.test(new URL(audio).pathname));
+  const direct = choices.filter(({ hls }) => !hls);
+  const selected = direct.find(({ type }) => type.startsWith("audio/")) ??
+    direct.find(({ type }) => !type || type.startsWith("video/") || ["application/octet-stream", "application/ogg"].includes(type)) ??
+    choices.find(({ hls }) => hls);
+  return { audio: selected?.audio ?? "", ...(selected?.hls ? { audioKind: "hls" as const } : {}) };
 }
 
 export function plainText(value: string, limit: number) {
@@ -86,7 +89,8 @@ export function parseFeed(xml: string, feedUrl: string) {
     const item = obj(raw);
     const title = plainText(string(item.title), 220);
     if (!title) continue;
-    const audio = enclosureAudio(item.enclosure, feedUrl);
+    const enclosure = enclosureAudio(item.enclosure, feedUrl);
+    const { audio } = enclosure;
     const url = webUrl(string(item.link), feedUrl) || audio;
     const guid = string(item.guid);
     const date = new Date(string(item.pubDate));
@@ -101,7 +105,7 @@ export function parseFeed(xml: string, feedUrl: string) {
     const episode: Episode = {
       id: "", title, summary: plainText(description, 6000),
       published: Number.isFinite(+date) ? date.toISOString().slice(0, 10) : "",
-      url, audio, transcriptUrl: webUrl(string(textCaption?.["@_url"]), feedUrl),
+      url, ...enclosure, transcriptUrl: webUrl(string(textCaption?.["@_url"]), feedUrl),
       transcriptKind: string(textCaption?.["@_type"]),
       ...(credits.length ? { people: credits } : {}),
     };

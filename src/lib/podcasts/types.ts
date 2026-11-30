@@ -5,7 +5,7 @@ export type PersonCredit = {
 };
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;
-  audio: string; transcriptUrl?: string; transcriptKind?: string;
+  audio: string; audioKind?: "hls"; transcriptUrl?: string; transcriptKind?: string;
   transcript?: Segment[]; transcriptSource?: "publisher" | "audio";
   people?: PersonCredit[];
 };
@@ -35,6 +35,9 @@ export type Booking = {
 };
 export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 export const placements = ["Pre-roll", "Mid-roll", "Post-roll", "Guest spot", "Bundle"] as const;
+export function isHlsAudio(episode: Pick<Episode, "audio" | "audioKind">) {
+  return episode.audioKind === "hls" || /\.m3u8(?:[?#]|$)/i.test(episode.audio);
+}
 export const money = (amount: number) => new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: amount % 100 ? 2 : 0,
 }).format(amount / 100);

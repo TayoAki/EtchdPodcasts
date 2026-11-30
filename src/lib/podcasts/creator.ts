@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { db } from "./db";
 import { downloadPublic, webUrl } from "./public-http";
 import { account, importFeed, ownedShow, PodcastError } from "./store";
-import type { Segment, Settings } from "./types";
+import { isHlsAudio, type Segment, type Settings } from "./types";
 
 export async function saveSettings(slug: string, email: string, settings: Settings) {
   const sql = await db();
@@ -24,6 +24,7 @@ export async function transcribe(slug: string, email: string, id: string) {
   const episode = show.feed.episodes.find((item) => item.id === id);
   if (!episode?.audio) throw new PodcastError("This episode has no audio enclosure.", 404);
   if (episode.transcriptSource === "audio" && episode.transcript?.length) return;
+  if (isHlsAudio(episode)) throw new PodcastError("Audio transcription requires a direct media file.", 422);
   const audio = await downloadPublic(episode.audio, 95_000_000, 45_000)
     .catch((error: Error) => { throw new PodcastError(error.message, 422); });
   const type = audio.type.split(";")[0];

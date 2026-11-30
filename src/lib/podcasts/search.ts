@@ -32,7 +32,8 @@ export function searchExcerpt(text: string, query: string, limit: number) {
 }
 
 function episodeResult(episode: Episode) {
-  return { id: episode.id, title: episode.title, summary: episode.summary, date: episode.published, url: episode.url, audio_url: episode.audio };
+  return { id: episode.id, title: episode.title, summary: episode.summary, date: episode.published, url: episode.url,
+    audio_url: episode.audio, ...(episode.audioKind ? { audio_kind: episode.audioKind } : {}) };
 }
 
 type EpisodeSource = Pick<PublicShow, "episodes">;

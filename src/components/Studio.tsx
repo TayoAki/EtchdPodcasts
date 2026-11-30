@@ -13,7 +13,7 @@ type Homes = { email: string; admin: boolean; shows: { slug: string; title: stri
 type StudioData = {
   slug: string; title: string; artwork: string; rss: string; settings: Settings;
   stripeConnected: boolean; payments: boolean; pro: boolean; billing: boolean; bookings: Booking[];
-  episodes: { id: string; title: string; published: string; audio: boolean; transcribed: boolean }[];
+  episodes: { id: string; title: string; published: string; audio: boolean; transcribed: boolean; transcriptionSupported: boolean }[];
 };
 
 export function StudioHome() {
@@ -211,7 +211,8 @@ export function Studio({ slug, returning }: { slug: string; returning?: string }
         {!data.pro && <p className="muted">Full audio transcription is available on Pro.</p>}
         <div className="directory-rows">{data.episodes.map((episode) => <div key={episode.id}><div><strong>{episode.title}</strong>{episode.published && <small>{dateLabel(episode.published)}</small>}</div>
           {data.pro && episode.audio && (episode.transcribed ? <span className="muted">Transcribed</span> :
-            <button className="button outline small" type="button" disabled={!!busy} onClick={() => perform("transcribe", { episodeId: episode.id })}>Transcribe audio</button>)}</div>)}
+            episode.transcriptionSupported ? <button className="button outline small" type="button" disabled={!!busy} onClick={() => perform("transcribe", { episodeId: episode.id })}>Transcribe audio</button> :
+            <span className="muted">Transcription requires a direct media file</span>)}</div>)}
           {!data.episodes.length && <p className="muted">No episodes found in the RSS feed.</p>}
         </div>
       </section>}

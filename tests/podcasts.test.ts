@@ -137,6 +137,17 @@ test("uses audio enclosures before other enclosure types and imports publisher c
   assert.equal(feed.episodes[1].audio, "");
   assert.equal(feed.episodes[2].audio, "https://publisher.example.org/audio-without-extension");
   assert.equal(feed.episodes[3].audio, "https://publisher.example.org/stream.m3u8");
+  assert.equal(feed.episodes[3].audioKind, "hls");
+});
+
+test("prefers a direct enclosure over HLS to preserve transcripts on sync", () => {
+  const xml = (streams: string) => `<rss><channel><title>Publisher</title><item><title>Episode</title><guid>1</guid>
+    ${streams}<enclosure url="/episode.mp3"/></item></channel></rss>`;
+  const previous = parseFeed(xml(""), "https://publisher.example.org/rss").feed.episodes[0];
+  const transcript = [{ text: "This transcript has been saved." }];
+  const current = parseFeed(xml('<enclosure url="/playlist" type="application/vnd.apple.mpegurl"/>'), "https://publisher.example.org/rss").feed.episodes;
+  assert.equal(current[0].audio, previous.audio);
+  assert.deepEqual(mergeEpisodes([{ ...previous, transcript }], current)[0].transcript, transcript);
 });
 
 test("searches and pages the catalog while returning only public listening fields", () => {

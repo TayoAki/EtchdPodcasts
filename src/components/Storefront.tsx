@@ -10,7 +10,7 @@ import { EpisodeLibrary } from "./EpisodeLibrary";
 import { PodcastGraph } from "./PodcastGraph";
 import { PodcastChat, audioTime } from "./PodcastChat";
 import { api, problem } from "@/lib/podcasts/client";
-import { DEMO_SLUG, dateLabel, estimatedProcessing, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
+import { DEMO_SLUG, dateLabel, estimatedProcessing, isHlsAudio, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
 import type { EpisodePage, ListeningEpisode } from "@/lib/podcasts/catalog";
 import type { PodcastGraph as Graph } from "@/lib/podcasts/graph";
 import type { AudioClip } from "@/lib/podcasts/chat";
@@ -67,14 +67,21 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
   const player = useRef<HTMLAudioElement>(null);
   const [playback, setPlayback] = useState<Playback | null>(null);
   const currentClip = useRef<AudioClip | undefined>(undefined);
-  const [audioError, setAudioError] = useState(false);
+  const [audioError, setAudioError] = useState("");
 
   function playEpisode(episode: ListeningEpisode, clip?: AudioClip) {
     const audio = player.current;
     if (!audio || !episode.audio) return;
     currentClip.current = clip;
-    setAudioError(false);
+    setAudioError("");
     setPlayback({ episode, clip });
+    if (isHlsAudio(episode) && !audio.canPlayType("application/vnd.apple.mpegurl") && !audio.canPlayType("application/x-mpegurl")) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      setAudioError("This browser cannot play the publisher’s HLS stream.");
+      return;
+    }
     if (playback?.episode.audio !== episode.audio || playback.clip || clip || audio.error) audio.src = episode.audio;
     if (clip && audio.readyState >= HTMLMediaElement.HAVE_METADATA) audio.currentTime = clip.start;
     void audio.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
@@ -289,9 +296,9 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
             const end = currentClip.current?.end;
             if (end !== undefined && event.currentTarget.currentTime >= end) event.currentTarget.pause();
           }}
-          onError={() => setAudioError(true)}/>
+          onError={() => setAudioError("The publisher audio could not load.")}/>
         <button type="button" className="icon-button player-close" aria-label="Close player" onClick={closePlayer}><X size={20}/></button>
-        {audioError && <p className="player-error" role="status">The publisher audio could not load. {playback?.episode.url && <a className="inline-link" href={playback.episode.url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={13}/></a>}</p>}
+        {audioError && <p className="player-error" role="status">{audioError} {playback?.episode.url && <a className="inline-link" href={playback.episode.url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={13}/></a>}</p>}
       </div>
     </section>
   </main>;

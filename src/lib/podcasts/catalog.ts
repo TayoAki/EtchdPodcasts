@@ -1,7 +1,7 @@
 import type { Episode } from "./types";
 
 export const episodePageSize = 24;
-export type ListeningEpisode = Pick<Episode, "id" | "title" | "summary" | "published" | "audio" | "url">;
+export type ListeningEpisode = Pick<Episode, "id" | "title" | "summary" | "published" | "audio" | "audioKind" | "url">;
 export type EpisodePage = ReturnType<typeof episodePage>;
 
 export function episodePage(episodes: Episode[], query = "", offset = 0) {
@@ -11,8 +11,8 @@ export function episodePage(episodes: Episode[], query = "", offset = 0) {
     : episodes;
   const end = offset + episodePageSize;
   return {
-    episodes: matches.slice(offset, end).map(({ id, title, summary, published, audio, url }): ListeningEpisode =>
-      ({ id, title, summary, published, audio, url })),
+    episodes: matches.slice(offset, end).map(({ id, title, summary, published, audio, audioKind, url }): ListeningEpisode =>
+      ({ id, title, summary, published, audio, url, ...(audioKind ? { audioKind } : {}) })),
     nextOffset: end < matches.length ? end : null,
     total: matches.length,
   };

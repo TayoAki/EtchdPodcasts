@@ -9,7 +9,7 @@ import { failure, json, jsonBody, sameOrigin } from "@/lib/podcasts/http";
 import { hasDatabase, db } from "@/lib/podcasts/db";
 import { flushMail } from "@/lib/podcasts/mail";
 import { webUrl } from "@/lib/podcasts/public-http";
-import { placements } from "@/lib/podcasts/types";
+import { isHlsAudio, placements } from "@/lib/podcasts/types";
 import { episodePage } from "@/lib/podcasts/catalog";
 import { podcastReply } from "@/lib/podcasts/chat";
 import { clientIp, limited } from "@/lib/rate-limit";
@@ -174,8 +174,11 @@ export async function GET(request: NextRequest) {
         slug: name, title: show.feed.title, artwork: show.feed.artwork, rss: show.rss_url, settings: show.settings,
         stripeConnected: !!owner.stripe_account, payments: owner.charges_enabled, pro: owner.pro,
         billing: !!owner.stripe_customer, bookings,
-        episodes: show.feed.episodes.map(({ id, title, published, audio, transcriptSource }) =>
-          ({ id, title, published, audio: Boolean(audio), transcribed: transcriptSource === "audio" })),
+        episodes: show.feed.episodes.map((episode) => ({
+          id: episode.id, title: episode.title, published: episode.published,
+          audio: Boolean(episode.audio), transcriptionSupported: Boolean(episode.audio) && !isHlsAudio(episode),
+          transcribed: episode.transcriptSource === "audio",
+        })),
       });
     }
     const shows = await (await db()).query<{ slug: string; title: string; artwork: string }>(`

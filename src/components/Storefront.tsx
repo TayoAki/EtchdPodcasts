@@ -186,8 +186,9 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
   const processing = show.passProcessing ? estimatedProcessing(subtotal) : 0;
   const prompts = show.slug === DEMO_SLUG
     ? ["How can I make a creative habit stick?", "What did the show say about momentum?"]
-    : graph.nodes.filter(({ kind }) => kind === "topic").slice(0, 3)
-      .map(({ label }) => "What has the show said about " + label.toLowerCase() + "?");
+    : [...new Map(graph.edges.filter(({ type }) => type === "mentions_topic")
+      .map(({ target, evidence }) => [target, evidence.text.toLowerCase()])).values()].slice(0, 3)
+      .map((phrase) => "What has the show said about " + phrase + "?");
   return <main className={"show-page" + (playback ? " with-player" : "")}>
     <div className="site-width">
       <div className="store-breadcrumb"><Link href="/"><ArrowLeft size={15}/> EtchdPodcasts</Link>{show.demo && <span>Demo storefront</span>}</div>

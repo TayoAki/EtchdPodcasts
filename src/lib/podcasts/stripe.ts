@@ -32,14 +32,20 @@ export async function connectAccount(request: Request, email: string, slug: stri
   return link.url;
 }
 
-export async function syncConnect(connected: Stripe.Account) {
-  await (await db()).query("UPDATE etchd_accounts SET charges_enabled = $1 WHERE stripe_account = $2", [ready(connected), connected.id]);
+export async function syncConnect(connectedId: string) {
+  const sql = await db();
+  await sql.transaction(async (tx) => {
+    const found = await tx.query("SELECT email FROM etchd_accounts WHERE stripe_account = $1 FOR UPDATE", [connectedId]);
+    if (!found.length) return;
+    const connected = await stripeClient().accounts.retrieve(connectedId);
+    await tx.query("UPDATE etchd_accounts SET charges_enabled = $1 WHERE stripe_account = $2", [ready(connected), connectedId]);
+  });
 }
 
 export async function refreshConnect(email: string) {
   const owner = await account(email);
   if (owner.stripe_account && process.env.STRIPE_SECRET_KEY) {
-    await syncConnect(await stripeClient().accounts.retrieve(owner.stripe_account));
+    await syncConnect(owner.stripe_account);
   }
 }
 

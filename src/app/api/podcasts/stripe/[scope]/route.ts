@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: Context) {
   try { event = stripeClient().webhooks.constructEvent(await request.text(), signature, secret); }
   catch { return new Response("Invalid Stripe signature", { status: 400 }); }
   if (scope === "connect" && event.account) {
-    if (event.type === "account.updated") await syncConnect(event.data.object);
+    if (event.type === "account.updated") await syncConnect(event.account);
     if (event.type === "checkout.session.completed") {
       await recordCheckout(event.data.object, event.account, "paid");
       await flushMail();

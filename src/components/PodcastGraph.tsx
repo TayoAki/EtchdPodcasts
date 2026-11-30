@@ -121,10 +121,11 @@ export function PodcastGraph({ graph, slug, play }: {
   const connectedEpisodes = connections.filter(({ node }) => node.kind === "episode");
   const related = new Map<string, { episode: GraphNode; shared: string[] }>();
   if (focus.kind === "episode") {
-    for (const { node } of connections) {
+    for (const node of neighbors) {
       if (node.kind !== "topic" && node.kind !== "person") continue;
-      for (const edge of adjacent.get(node.id) ?? []) {
-        const episode = byId.get(edge.source);
+      const sources = new Set(adjacent.get(node.id)?.map(({ source }) => source));
+      for (const source of sources) {
+        const episode = byId.get(source);
         if (episode?.kind !== "episode" || episode.id === focus.id) continue;
         const previous = related.get(episode.id);
         if (previous) previous.shared.push(node.label);

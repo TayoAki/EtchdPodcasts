@@ -75,9 +75,11 @@ export function podcastGraph(show: Pick<Feed, "title" | "website" | "episodes" |
     if (episode.season) {
       const { number, source, text } = episode.season;
       const seasonId = prefix + ":season:" + number;
+      const episodePage = episode.url !== episode.audio ? episode.url : "";
+      const evidenceUrl = source === "RSS season" ? rss || episodePage : episodePage || rss;
       nodes.set(seasonId, { id: seasonId, kind: "season", label: seasonNames.get(number) ?? "Season " + number });
       edges.push({ source: id, target: seasonId, type: "part_of_season",
-        evidence: { source, method: source === "RSS season" ? "publisher" : "title-label", text, url: episode.url || rss } });
+        evidence: { source, method: source === "RSS season" ? "publisher" : "title-label", text, url: evidenceUrl || undefined } });
     }
     for (const [label, pattern] of topics) {
       const titleMatch = episode.title.match(pattern);

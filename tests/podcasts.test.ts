@@ -216,12 +216,13 @@ test("graphs RSS person credits and explicit guest notes across episode pages", 
 test("preserves a stable named season across pages and distinguishes inferred topic evidence", () => {
   const { feed } = parseFeed(`<rss xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
     <channel><title>Publisher</title>
-      <item><title>Real estate</title><guid>first</guid><podcast:season name="On location">2</podcast:season><itunes:season>3</itunes:season></item>
+      <item><title>Real estate</title><guid>first</guid><enclosure url="/first.mp3" type="audio/mpeg"/>
+      <podcast:season name="On location">2</podcast:season><itunes:season>3</itunes:season></item>
       <item><title>Budgeting</title><guid>second</guid><itunes:season>2</itunes:season></item>
       <item><title>Bonus</title><guid>third</guid><podcast:season>invalid</podcast:season></item>
     </channel></rss>`, "https://publisher.example.org/rss");
   const show = { ...feed, slug: "publisher" };
-  const first = podcastGraph(show, 1);
+  const first = podcastGraph(show, 1, 0, "https://publisher.example.org/rss");
   const next = podcastGraph(show, 2, first.nextOffset!);
   const season = { id: "podcast:publisher:season:2", label: "On location", kind: "season" };
   assert.deepEqual(first.nodes.find(({ kind }) => kind === "season"), season);
@@ -229,7 +230,7 @@ test("preserves a stable named season across pages and distinguishes inferred to
   assert.equal(next.edges.filter(({ type }) => type === "part_of_season").length, 1);
   assert(first.edges.some(({ type, evidence }) => type === "mentions_topic" && evidence.method === "keyword"));
   assert(first.edges.some(({ type, target, evidence }) => type === "part_of_season" &&
-    target === season.id && evidence.method === "publisher"));
+    target === season.id && evidence.method === "publisher" && evidence.url === "https://publisher.example.org/rss"));
 });
 
 test("links the same Adulting guest to earlier and later episodes with playable sources", () => {

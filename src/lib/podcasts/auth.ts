@@ -56,33 +56,52 @@ export async function startLogin(request: Request, email: string, slug?: string,
   return {};
 }
 
-export async function startClaim(request: Request, slug: string, outreach = false) {
+export async function startClaim(request: Request, slug: string, outreach = false, readFeed = loadFeed) {
   const show = await lookupShow(slug);
   if (!show || show.owner_email) throw new PodcastError("This page is unavailable to claim.", 404);
-  if (!show.feed_email) throw new PodcastError("This feed has no owner email. Sign in to verify through the RSS description.", 409);
-  const current = await loadFeed(show.rss_url).catch(() => null);
-  if (current?.ownerEmail !== show.feed_email) {
-    if (current) await (await db()).query("UPDATE etchd_shows SET feed_email = $1 WHERE slug = $2 AND owner_email IS NULL", [current.ownerEmail, slug]);
-    throw new PodcastError("The feed owner email has changed or is unavailable. Try again or verify through the RSS description.", 409);
-  }
-  return startLogin(request, show.feed_email, slug, outreach);
+  const current = await readFeed(show.rss_url).catch(() => null);
+  if (!current) throw new PodcastError("The feed is unavailable. Try again later.", 503);
+  if (!current.ownerEmail) throw new PodcastError("This feed has no owner email. Sign in to verify through the RSS description.", 409);
+  const updated = await (await db()).query(`UPDATE etchd_shows SET feed_email = $1
+    WHERE slug = $2 AND rss_url = $3 AND owner_email IS NULL RETURNING slug`, [current.ownerEmail, slug, show.rss_url]);
+  if (!updated.length) throw new PodcastError("This page is unavailable to claim.", 409);
+  return startLogin(request, current.ownerEmail, slug, outreach);
 }
 
-export async function consumeLogin(raw: string) {
-  if (!tokenPattern.test(raw)) throw new PodcastError("This sign-in link is invalid or expired.", 400);
+export async function consumeLogin(raw: string, readFeed = loadFeed) {
+  const invalidLink = () => new PodcastError("This sign-in link is invalid or expired.", 400);
+  const invalidClaim = () => new PodcastError("This claim link no longer matches the RSS owner. Request a new link or verify through the RSS description.", 409);
+  if (!tokenPattern.test(raw)) throw invalidLink();
+  const signature = hash(raw);
   const sql = await db();
+  type Login = { email: string; slug: string | null };
+  const [pending] = await sql.query<Login>("SELECT email, slug FROM etchd_login WHERE hash = $1 AND expiry > now()", [signature]);
+  if (!pending) throw invalidLink();
+  let verifiedRss: string | null = null;
+  if (pending.slug) {
+    const show = await lookupShow(pending.slug, sql);
+    if (!show || (show.owner_email && show.owner_email !== pending.email)) throw invalidClaim();
+    if (!show.owner_email) {
+      const current = await readFeed(show.rss_url).catch(() => null);
+      if (!current) throw new PodcastError("The feed is unavailable. Try again later.", 503);
+      if (current.ownerEmail !== pending.email) throw invalidClaim();
+      verifiedRss = show.rss_url;
+    }
+  }
   return sql.transaction(async (tx) => {
-    const [login] = await tx.query<{ email: string; slug: string | null }>(`
+    const [login] = await tx.query<Login>(`
       DELETE FROM etchd_login WHERE hash = $1 AND expiry > now() RETURNING email, slug
-    `, [hash(raw)]);
-    if (!login) throw new PodcastError("This sign-in link is invalid or expired.", 400);
+    `, [signature]);
+    if (!login) throw invalidLink();
     await tx.query("INSERT INTO etchd_accounts (email) VALUES ($1) ON CONFLICT DO NOTHING", [login.email]);
     let slug: string | null = null;
     if (login.slug) {
-      [slug] = (await tx.query<{ slug: string }>(`
+      const [claimed] = await tx.query<{ slug: string }>(`
         UPDATE etchd_shows SET owner_email = $1 WHERE slug = $2
-          AND (owner_email = $1 OR (owner_email IS NULL AND feed_email = $1)) RETURNING slug
-      `, [login.email, login.slug])).map((row) => row.slug);
+          AND (owner_email = $1 OR (owner_email IS NULL AND feed_email = $1 AND rss_url = $3)) RETURNING slug
+      `, [login.email, login.slug, verifiedRss]);
+      if (!claimed) throw invalidClaim();
+      slug = claimed.slug;
     }
     const session = token();
     await tx.query("INSERT INTO etchd_sessions (hash,email,expiry) VALUES ($1,$2,now() + interval '30 days')", [hash(session), login.email]);

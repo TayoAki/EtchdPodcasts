@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { consumeLogin, sessionEmail, signOut, startLogin } from "../src/lib/podcasts/auth";
+import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../src/lib/podcasts/auth";
 import { attachBrief, bookingTotals, markAired, recordCheckout, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
 import { demoShow } from "../src/lib/podcasts/demo";
@@ -117,6 +117,24 @@ test("magic links are single-use and sessions can be revoked", async () => {
   await assert.rejects(consumeLogin(token), /invalid or expired/);
   await signOut(confirmation.session);
   assert.equal(await sessionEmail(confirmation.session), null);
+});
+
+test("claim links use the RSS owner at issuance and at confirmation", async () => {
+  const claimSlug = "unclaimed-feed";
+  const url = "https://publisher.example.org/rss";
+  const sql = await db();
+  await sql.query("INSERT INTO etchd_shows (slug,rss_url,feed,feed_email,settings) VALUES ($1,$2,$3,'',$4)",
+    [claimSlug, url, JSON.stringify(feed), JSON.stringify(settings)]);
+  const request = new Request("http://localhost:3000");
+  const readFeed = (ownerEmail: string) => async () => ({ ownerEmail, url, feed, rawDescription: "" });
+  const former = await startClaim(request, claimSlug, false, readFeed("former@example.org"));
+  const raw = (preview: string) => new URL(preview, request.url).searchParams.get("token")!;
+  const newOwner = "current@example.org";
+  await assert.rejects(consumeLogin(raw(former.preview!), readFeed(newOwner)), /no longer matches/);
+  const current = await startClaim(request, claimSlug, false, readFeed(newOwner));
+  const confirmed = await consumeLogin(raw(current.preview!), readFeed(newOwner));
+  assert.equal(confirmed.slug, claimSlug);
+  assert.equal(await sessionEmail(confirmed.session), newOwner);
 });
 
 test("reserves inventory before the brief, releases abandoned dates, and protects submitted briefs", async () => {

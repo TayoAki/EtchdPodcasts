@@ -86,13 +86,25 @@ test("refresh replaces moved audio and reconciles previously imported fallback I
   const oldAudio = episodeWith("/old.mp3");
   const previous = { ...oldAudio, transcript: [{ text: "Old audio transcript" }], transcriptSource: "audio" as const };
   const current = episodeWith("/new.mp3");
-  assert.equal(current.id, previous.id);
-  assert.equal(episodeWith("/new.mp3", "Updated title").id, previous.id);
   const legacyId = createHash("sha256").update(previous.audio).digest("hex").slice(0, 24);
   for (const id of [previous.id, legacyId]) {
     assert.deepEqual(mergeEpisodes([{ ...previous, id }], [current]), [current]);
     assert.deepEqual(mergeEpisodes([{ ...previous, id }], [oldAudio]), [previous]);
   }
+});
+
+test("archives distinct episodes even when a page is reused between feed snapshots", () => {
+  const url = "https://publisher.example.org/";
+  const rss = (items: string) => `<rss><channel><title>Shared page</title>${items}</channel></rss>`;
+  const item = (title: string, audio: string) => `<item><title>${title}</title><link>/episodes</link><enclosure url="${audio}" /></item>`;
+  const [oldEpisode] = parseFeed(rss(item("First", "/first.mp3")), url).feed.episodes;
+  const fresh = parseFeed(rss(item("Second", "/second.mp3")), url).feed.episodes;
+  const archived = { ...oldEpisode, transcript: [{ text: "Saved transcript" }], transcriptSource: "audio" as const };
+  assert.deepEqual(mergeEpisodes([archived], fresh), [...fresh, archived]);
+  const corrected = parseFeed(rss(item("First corrected", "/first.mp3") + item("Second", "/second.mp3")), url).feed.episodes;
+  const merged = mergeEpisodes([archived, ...fresh], corrected);
+  assert.deepEqual(merged.map(({ title }) => title), ["First corrected", "Second"]);
+  assert.deepEqual(merged[0].transcript, archived.transcript);
 });
 
 test("discovers and parses standard SubRip transcripts with timestamps", () => {

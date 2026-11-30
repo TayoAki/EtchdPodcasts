@@ -20,7 +20,7 @@ export function CardShell({ icon, title, description, children }: { icon: "rss" 
   </section></main>;
 }
 
-export function AccessForm({ mode, show, token, returnSlug, destination }: { mode: "start" | "login" | "confirm" | "claim"; show?: string; token?: string; returnSlug?: string; destination?: "sponsors" }) {
+export function AccessForm({ mode, show, token, returnSlug, destination }: { mode: "start" | "login" | "confirm" | "claim"; show?: string; token?: string; returnSlug?: string; destination?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -43,7 +43,7 @@ export function AccessForm({ mode, show, token, returnSlug, destination }: { mod
         router.push(publicPath(response.slug));
       } else if (isConfirm) {
         const response = await api<{ slug?: string }>({ action: "confirm", token });
-        const next = destination === "sponsors" ? "/podcasts/sponsors" : "/podcasts/studio";
+        const next = destination ? "/podcasts/" + destination : "/podcasts/studio";
         router.replace(response.slug ? "/podcasts/studio/" + response.slug : returnSlug ? "/podcasts/claim/" + returnSlug : next);
         router.refresh();
       } else {

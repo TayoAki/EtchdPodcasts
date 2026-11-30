@@ -56,9 +56,9 @@ test("sponsor discovery combines placement, category and contact filters and kee
   assert.match(publicPage.brands[0].checked, /^\d{4}-\d{2}-\d{2}$/);
   assert.doesNotMatch(JSON.stringify(publicPage), /mailto:|partners@|join1440.com\/contact/);
   assert.equal((await sponsorNetwork({ ...filters, format: "Podcast" })).count, 0);
-  const result = await startLogin(new Request("https://example.org"), "network@example.org", undefined, false, undefined, "sponsors");
+  const result = await startLogin(new Request("https://example.org"), "network@example.org", undefined, false, undefined, "sponsors?q=1440&format=Newsletter");
   const link = new URL(result.preview!, "https://example.org");
-  assert.equal(link.searchParams.get("destination"), "sponsors");
+  assert.equal(link.searchParams.get("destination"), "sponsors?q=1440&format=Newsletter");
   const { session } = await consumeLogin(link.searchParams.get("token")!);
   const signed = await sponsorNetwork(filters, session);
   assert.equal(signed.brands[0].contact?.target, "mailto:partners@join1440.com");

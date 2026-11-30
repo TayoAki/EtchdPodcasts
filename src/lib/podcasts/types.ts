@@ -75,3 +75,14 @@ export function isDemoSlug(slug: string) {
   return demoSlugs.some((demo) => demo === slug);
 }
 export const estimatedProcessing = (subtotal: number) => subtotal ? Math.ceil((subtotal + 30) / 0.971) - subtotal : 0;
+
+export function sponsorDestination(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 4096 || value.split("?", 1)[0] !== "sponsors") return undefined;
+  const raw = new URLSearchParams(value.slice("sponsors?".length));
+  const query = new URLSearchParams();
+  for (const key of ["q", "format", "category", "route", "page"]) {
+    const part = raw.get(key)?.trim().slice(0, 160);
+    if (part) query.set(key, part);
+  }
+  return query.size ? "sponsors?" + query : "sponsors";
+}

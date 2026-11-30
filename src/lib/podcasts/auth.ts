@@ -3,7 +3,7 @@ import { db, hasDatabase } from "./db";
 import { loadFeed } from "./feed";
 import { sendPodcastEmail } from "./mail";
 import { lookupShow, PodcastError } from "./store";
-import { publicPath } from "./types";
+import { publicPath, sponsorDestination } from "./types";
 
 export const sessionCookie = "etchd_session";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -33,14 +33,15 @@ export async function sessionEmail(raw?: string) {
   return (await sql.query<{ email: string }>("SELECT email FROM etchd_sessions WHERE hash = $1 AND expiry > now()", [hash(raw)]))[0]?.email ?? null;
 }
 
-export async function startLogin(request: Request, email: string, slug?: string, outreach = false, returnSlug?: string, destination?: "sponsors") {
+export async function startLogin(request: Request, email: string, slug?: string, outreach = false, returnSlug?: string, destination?: string) {
   const sql = await db();
   const raw = token();
   const signature = hash(raw);
   const url = new URL("/podcasts/verify", appOrigin(request));
   url.searchParams.set("token", raw);
   if (returnSlug) url.searchParams.set("show", returnSlug);
-  if (destination === "sponsors") url.searchParams.set("destination", destination);
+  const next = sponsorDestination(destination);
+  if (next) url.searchParams.set("destination", next);
   const recent = await sql.query("SELECT 1 FROM etchd_login WHERE email = $1 AND expiry > now() LIMIT 3", [email]);
   if (recent.length >= 3) throw new PodcastError("An email was sent recently. Use the most recent link or try again later.", 429);
   await sql.query("INSERT INTO etchd_login (hash,email,slug,expiry) VALUES ($1,$2,$3,$4)",

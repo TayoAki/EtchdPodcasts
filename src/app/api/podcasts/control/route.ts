@@ -52,7 +52,7 @@ const actions = z.discriminatedUnion("action", [
     role: z.enum(["user", "assistant"]), content: required(2400),
   })).min(1).max(9).refine((items) => items.at(-1)?.role === "user", "Ask a question to continue.") }),
   z.object({ action: z.literal("import"), url: required(2000) }),
-  z.object({ action: z.literal("login"), email, returnSlug: slug.optional(), destination: z.literal("sponsors").optional() }),
+  z.object({ action: z.literal("login"), email, returnSlug: slug.optional(), destination: z.string().max(4096).optional() }),
   z.object({ action: z.literal("confirm"), token: required(64) }),
   z.object({ action: z.literal("logout") }),
   z.object({ action: z.literal("claim"), slug }),

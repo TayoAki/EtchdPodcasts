@@ -17,7 +17,8 @@ export default async function Sponsors({ searchParams }: { searchParams: Promise
   const filters = { q: param("q"), category: param("category"), format: param("format"), route: param("route") };
   const network = await sponsorNetwork({ ...filters, page: param("page") }, (await cookies()).get(sessionCookie)?.value);
   const pageLink = (page: number) => path + "?" + new URLSearchParams({ ...filters, page: String(page) });
-  const login = "/podcasts/login?destination=sponsors";
+  const destination = "sponsors?" + new URLSearchParams({ ...filters, page: String(network.page) });
+  const login = "/podcasts/login?" + new URLSearchParams({ destination });
   return <main className="site-width sponsor-network">
     <header className="network-intro"><h1>Sponsor network</h1>
       <p>Find brands that have backed shows and publications like yours. Follow a placement to its source, then find the right place to pitch.</p>

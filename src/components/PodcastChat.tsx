@@ -29,7 +29,7 @@ export function PodcastChat({ slug, title, prompts, play }: {
     }
   }, [turns, busy]);
 
-  async function ask(text: string) {
+  async function ask(text: string, submittedDraft: boolean) {
     const question = text.trim();
     if (!question || busy) return;
     const messages = turns.slice(-4).flatMap(({ question, reply }): ChatMessage[] => reply ? [
@@ -38,7 +38,7 @@ export function PodcastChat({ slug, title, prompts, play }: {
     ] : []);
     setBusy(true);
     setError("");
-    setInput("");
+    if (submittedDraft) setInput("");
     setTurns([...turns, { question }]);
     try {
       const reply = await api<PodcastReply>({ action: "chat", slug, messages: [...messages, { role: "user", content: question }] });
@@ -99,7 +99,7 @@ export function PodcastChat({ slug, title, prompts, play }: {
       <form className="podcast-chat-form" onSubmit={(event) => {
         event.preventDefault();
         composer.current?.focus();
-        void ask(input);
+        void ask(input, true);
       }}>
         <textarea ref={composer} rows={2} aria-label="Ask about this podcast" value={input}
           onChange={(event) => setInput(event.target.value)}
@@ -112,7 +112,7 @@ export function PodcastChat({ slug, title, prompts, play }: {
         <button className="chat-send" type="submit" aria-label="Send message" disabled={busy || !input.trim()}><ArrowUp size={20}/></button>
       </form>
       {!turns.length && prompts.length > 0 && <div className="chat-prompts" aria-label="Suggested questions">
-        {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => void ask(prompt)}><ArrowUpRight size={15}/>{prompt}</button>)}
+        {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => void ask(prompt, false)}><ArrowUpRight size={15}/>{prompt}</button>)}
       </div>}
     </div>
   </section>;

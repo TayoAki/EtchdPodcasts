@@ -178,8 +178,8 @@ test("refresh replaces moved audio and reconciles previously imported fallback I
   const current = episodeWith("/new.mp3");
   const legacyId = createHash("sha256").update(previous.audio).digest("hex").slice(0, 24);
   for (const id of [previous.id, legacyId]) {
-    assert.deepEqual(mergeEpisodes([{ ...previous, id }], [current]), [current]);
-    assert.deepEqual(mergeEpisodes([{ ...previous, id }], [oldAudio]), [previous]);
+    assert.deepEqual(mergeEpisodes([{ ...previous, id }], [current]), [{ ...current, ...(id === current.id ? {} : { previousIds: [id] }) }]);
+    assert.deepEqual(mergeEpisodes([{ ...previous, id }], [oldAudio]), [{ ...previous, ...(id === previous.id ? {} : { previousIds: [id] }) }]);
   }
 });
 

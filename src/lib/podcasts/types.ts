@@ -9,6 +9,7 @@ export function personNameKey(name: string) {
 export type EpisodeSeason = { number: number; label?: string; source: "RSS season" | "Episode title"; text: string };
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;
+  previousIds?: string[];
   audio: string; audioKind?: "hls"; transcriptUrl?: string; transcriptKind?: string;
   transcript?: Segment[]; transcriptSource?: "publisher" | "audio";
   people?: PersonCredit[];

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Storefront } from "@/components/Storefront";
 import { browserShow, publicShow } from "@/lib/podcasts/store";
-import { episodePage, episodePageSize } from "@/lib/podcasts/catalog";
+import { episodePage, episodePageSize, replayEpisode } from "@/lib/podcasts/catalog";
 import { podcastGraph } from "@/lib/podcasts/graph";
 import { hasArticles } from "@/lib/podcasts/blog";
 
@@ -17,10 +17,10 @@ export default async function Show({ params, searchParams }: Context) {
   const found = await publicShow(slug);
   if (!found) notFound();
   const firstPlayable = found.episodes.find((episode) => episode.audio);
-  const episode = query.episode && found.episodes.find((item) => item.id === query.episode && item.audio);
+  const episode = query.episode ? replayEpisode(found.episodes, query.episode) : undefined;
   const start = Number(query.from);
   const end = Number(query.to);
-  const cue = episode && Number.isFinite(start) && start >= 0
+  const cue = episode?.audio && Number.isFinite(start) && start >= 0
     ? { episode: episodePage([episode]).episodes[0], clip: { start, ...(Number.isFinite(end) && end > start ? { end } : {}) } }
     : undefined;
   return <Storefront key={JSON.stringify([slug, cue?.episode.id, cue?.clip])} cue={cue} initial={browserShow(found)} episodes={episodePage(found.episodes)} hasBlog={await hasArticles(slug)}

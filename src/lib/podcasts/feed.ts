@@ -173,6 +173,10 @@ export function mergeEpisodes(previous: Episode[], fresh: Episode[], onIdChange?
     if (match) {
       old.delete(match.id);
       if (match.id !== episode.id) onIdChange?.(match.id, episode.id);
+      const previousIds = new Set(match.previousIds);
+      if (match.id !== episode.id) previousIds.add(match.id);
+      previousIds.delete(episode.id);
+      if (previousIds.size) episode = { ...episode, previousIds: [...previousIds] };
     }
     return match?.transcript?.length && match.audio === episode.audio
       ? { ...episode, transcript: match.transcript, transcriptSource: match.transcriptSource }

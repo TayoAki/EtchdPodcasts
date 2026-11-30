@@ -59,6 +59,15 @@ test("rejects downloads to non-public hosts", async () => {
   await assert.rejects(downloadPublic("http://localhost/", 100), /publicly hosted/);
 });
 
+test("keeps episodes with distinct enclosures when they share a page and omit GUIDs", () => {
+  const url = "https://publisher.example.org/";
+  const { feed } = parseFeed(`<rss><channel><title>Shared page</title>
+    <item><title>First</title><link>/episodes</link><enclosure url="/first.mp3" /></item>
+    <item><title>Second</title><link>/episodes</link><enclosure url="/second.mp3" /></item>
+    </channel></rss>`, url);
+  assert.deepEqual(feed.episodes.map(({ audio }) => audio), [url + "first.mp3", url + "second.mp3"]);
+});
+
 test("matches real source quotes and episode metadata", async () => {
   const show = demoShow();
   assert.equal(searchEpisodes(show, "momentum", 1)[0].title, "What founders get wrong about momentum");

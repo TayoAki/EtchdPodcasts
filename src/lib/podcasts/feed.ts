@@ -9,7 +9,7 @@ const list = (value: unknown): unknown[] => Array.isArray(value) ? value : value
 const string = (value: unknown): string => typeof value === "string" ? value : typeof obj(value)["#text"] === "string" ? obj(value)["#text"] as string : "";
 const first = (...values: unknown[]) => values.map(string).find(Boolean) ?? "";
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, processEntities: true });
-const digest = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 24);
+export const episodeId = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 24);
 
 export function plainText(value: string, limit: number) {
   return value.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ")
@@ -41,7 +41,7 @@ export function parseFeed(xml: string, feedUrl: string) {
     if (!title) continue;
     const audio = webUrl(string(obj(item.enclosure)["@_url"]), feedUrl);
     const url = webUrl(string(item.link), feedUrl) || audio;
-    const id = digest(first(item.guid, url, title + string(item.pubDate)));
+    const id = episodeId(first(item.guid, audio, url, title + string(item.pubDate)));
     const date = new Date(string(item.pubDate));
     const captions = list(item["podcast:transcript"]).map(obj);
     const textCaption = captions.find((caption) => /vtt|srt|plain|json/i.test(string(caption["@_type"])));

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../src/lib/podcasts/auth";
-import { attachBrief, bookingTotals, markAired, recordCheckout, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
+import { attachBrief, bookingTotals, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
 import { demoShow } from "../src/lib/podcasts/demo";
 import { parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
@@ -138,6 +138,20 @@ test("magic links are single-use and sessions can be revoked", async () => {
   await assert.rejects(consumeLogin(token), /invalid or expired/);
   await signOut(confirmation.session);
   assert.equal(await sessionEmail(confirmation.session), null);
+});
+
+test("releases inventory and skips confirmations if a refund arrives before the payment event", async () => {
+  const date = scheduledDates([4], []).at(-2)!;
+  const { row } = await reserveBooking(slug, "mid", [date], brief);
+  const intent = "pi_refunded_first";
+  const session = { id: "cs_refunded_first", metadata: { etchd_booking: row.id }, amount_total: row.total,
+    currency: "usd", payment_status: "paid", payment_intent: intent } satisfies Parameters<typeof recordCheckout>[0];
+  await recordRefund({ refunded: true, payment_intent: intent }, "acct_example");
+  await recordCheckout(session, "acct_example", "paid");
+  assert.equal((await showBookings(slug)).find(({ id }) => id === row.id)?.status, "refunded");
+  assert.deepEqual(await (await db()).query("SELECT id FROM etchd_mail WHERE id LIKE $1", [row.id + "%"]), []);
+  const replacement = await reserveBooking(slug, "mid", [date]);
+  await releaseDates(slug, replacement.row.id);
 });
 
 test("claim links use the RSS owner at issuance and at confirmation", async () => {

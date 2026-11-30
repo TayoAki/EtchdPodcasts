@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS etchd_bookings (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS etchd_bookings_slug_idx ON etchd_bookings(slug, status);
+CREATE TABLE IF NOT EXISTS etchd_payment_state (
+  stripe_account text NOT NULL, stripe_intent text NOT NULL, refunded boolean NOT NULL,
+  PRIMARY KEY (stripe_account, stripe_intent)
+);
 CREATE TABLE IF NOT EXISTS etchd_login (
   hash text PRIMARY KEY, email text NOT NULL, slug text, expiry timestamptz NOT NULL
 );
@@ -42,6 +46,7 @@ CREATE INDEX IF NOT EXISTS etchd_mail_due_idx ON etchd_mail(due) WHERE sent IS N
 ALTER TABLE etchd_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_shows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_bookings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE etchd_payment_state ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_login ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_mail ENABLE ROW LEVEL SECURITY;

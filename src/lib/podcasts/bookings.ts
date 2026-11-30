@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
-import { db } from "./db";
+import { db, type Sql } from "./db";
 import { appOrigin } from "./auth";
 import { enqueueMail } from "./mail";
 import { account, inventory, lookupShow, openDates, ownedShow, PodcastError } from "./store";
@@ -123,20 +123,36 @@ export async function startCheckout(request: Request, slug: string, holdId: stri
 }
 
 type CheckoutState = Pick<Stripe.Checkout.Session, "id" | "metadata" | "payment_intent" | "payment_status" | "amount_total" | "currency">;
+type RefundState = Pick<Stripe.Charge, "payment_intent" | "refunded">;
+
+async function reconcileRefund(tx: Sql, stripeAccount: string, intent: string, refunded: boolean) {
+  // Both webhook paths lock the payment before changing the booking.
+  const [state] = await tx.query<{ refunded: boolean }>(`
+    INSERT INTO etchd_payment_state (stripe_account,stripe_intent,refunded) VALUES ($1,$2,$3)
+    ON CONFLICT (stripe_account,stripe_intent) DO UPDATE SET refunded = etchd_payment_state.refunded OR EXCLUDED.refunded
+    RETURNING refunded
+  `, [stripeAccount, intent, refunded]);
+  return state.refunded;
+}
+
 export async function recordCheckout(session: CheckoutState, stripeAccount: string, kind: "paid" | "expired") {
   const id = session.metadata?.etchd_booking;
   if (!id) return;
+  const intent = stripeId(session.payment_intent);
+  if (kind === "paid" && (session.payment_status !== "paid" || session.currency !== "usd" || !intent)) return;
   const sql = await db();
   await sql.transaction(async (tx) => {
+    const refunded = kind === "paid" && intent ? await reconcileRefund(tx, stripeAccount, intent, false) : false;
     const [row] = await tx.query<Row>("SELECT * FROM etchd_bookings WHERE id = $1 FOR UPDATE", [id]);
     if (!row || row.status !== "held" || row.stripe_account !== stripeAccount || (row.stripe_session && row.stripe_session !== session.id)) return;
     if (kind === "expired") {
       await tx.query("UPDATE etchd_bookings SET status = 'expired' WHERE id = $1", [id]);
       return;
     }
-    const intent = stripeId(session.payment_intent);
-    if (session.payment_status !== "paid" || session.amount_total !== row.total || session.currency !== "usd" || !intent) return;
-    await tx.query("UPDATE etchd_bookings SET status = 'paid', stripe_session = $1, stripe_intent = $2 WHERE id = $3", [session.id, intent, id]);
+    if (session.amount_total !== row.total || !intent) return;
+    await tx.query("UPDATE etchd_bookings SET status = $1, stripe_session = $2, stripe_intent = $3 WHERE id = $4",
+      [refunded ? "refunded" : "paid", session.id, intent, id]);
+    if (refunded) return;
     const brief = `Sponsor: ${row.brand}\nPackage: ${row.package_title}\nEpisode dates: ${row.dates.join(", ")}\nContact: ${row.email}\n\n${row.script}\n\nCTA: ${row.cta || "—"}\nPronunciation: ${row.notes || "—"}`;
     await enqueueMail(tx, id + "-host", row.owner_email, "New paid sponsorship booking", brief);
     await enqueueMail(tx, id + "-sponsor", row.email, "Your podcast sponsorship is booked",
@@ -176,11 +192,12 @@ export async function expireBookings(slug?: string) {
   return expired.length;
 }
 
-export async function recordRefund(charge: Stripe.Charge, stripeAccount: string) {
+export async function recordRefund(charge: RefundState, stripeAccount: string) {
   const intent = stripeId(charge.payment_intent);
   if (!charge.refunded || !intent) return;
   const sql = await db();
   await sql.transaction(async (tx) => {
+    await reconcileRefund(tx, stripeAccount, intent, true);
     const [row] = await tx.query<{ id: string }>(`UPDATE etchd_bookings SET status = 'refunded'
       WHERE stripe_intent = $1 AND stripe_account = $2 AND status IN ('paid','aired') RETURNING id`, [intent, stripeAccount]);
     if (row) await tx.query("DELETE FROM etchd_mail WHERE id LIKE $1 AND sent IS NULL", [row.id + "-reminder-%"]);

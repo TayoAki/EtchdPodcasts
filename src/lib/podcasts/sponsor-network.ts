@@ -35,7 +35,7 @@ export async function sponsorNetwork(filters: Filters, session?: string) {
     for (const row of rows) contacts.set(row.id, row.contact);
   }
   return {
-    signedIn, page, pages, count: matches.length,
+    signedIn, accountsAvailable: Boolean(sql), page, pages, count: matches.length,
     brands: visible.map((brand) => ({ ...brand, contact: contacts.get(brand.id) })),
     categories: [...new Set(brands.map((b) => b.category))].sort(),
     formats: [...new Set(brands.flatMap((b) => b.placements.map((p) => p.format)))].sort(),

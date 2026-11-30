@@ -22,7 +22,8 @@ export default async function Sponsors({ searchParams }: { searchParams: Promise
   return <main className="site-width sponsor-network">
     <header className="network-intro"><h1>Sponsor network</h1>
       <p>Find brands that have backed shows and publications like yours. Follow a placement to its source, then find the right place to pitch.</p>
-      {!network.signedIn && <Link className="inline-link" href={login}><LockKeyhole size={15}/> Sign in free for contact details</Link>}
+      {network.accountsAvailable && !network.signedIn && <Link className="inline-link" href={login}><LockKeyhole size={15}/> Sign in free for contact details</Link>}
+      {!network.accountsAvailable && <p>Contact details are available in the account-enabled edition.</p>}
     </header>
     <form className="network-filters" action={path}>
       <label>Search<input name="q" type="search" defaultValue={filters.q} maxLength={160} placeholder="Brand, publication or topic"/></label>
@@ -47,7 +48,7 @@ export default async function Sponsors({ searchParams }: { searchParams: Promise
           <a className="network-contact" href={brand.contact.target}>{brand.contact.target.startsWith("mailto:")
             ? <><Mail size={14}/>{brand.contact.target.slice(7)}</> : <>{brand.contact.label}<ArrowUpRight size={14}/></>}</a>
           <a className="network-source" href={brand.contact.source}>Brand source <ArrowUpRight size={12}/></a>
-        </> : !network.signedIn && brand.route !== "No listed contact" && <Link href={login} className="network-source">View contact <LockKeyhole size={12}/></Link>}
+        </> : network.accountsAvailable && !network.signedIn && brand.route !== "No listed contact" && <Link href={login} className="network-source">View contact <LockKeyhole size={12}/></Link>}
         <small>Sources checked <time dateTime={brand.checked}>{brand.checked}</time></small>
       </div>
     </article>)}

@@ -28,3 +28,9 @@ export const adultingGuests: Record<string, string[]> = {
   "50c2180900c5e800f11dad48": ["Justin Lee"],
   ad2a4360fd74b3b8df387796: ["Myles T. Henry"],
 };
+
+export const adultingHostCredits: Record<string, string> = {
+  c461d76a64d806af38c8adb5: "host of Adulting Is Ghetto, Jadah Quick",
+  "9c863b6a9265bdd6e161340a": "Jadah Quick @miss.quick2u",
+  "51fb9af0586ab1ef2b752666": "Jadah Quick @miss.quick2u",
+};

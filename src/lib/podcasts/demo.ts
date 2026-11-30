@@ -1,5 +1,5 @@
 import adulting from "./adulting-sample.json";
-import { adultingGuests } from "./adulting-credits";
+import { adultingGuests, adultingHostCredits } from "./adulting-credits";
 import { ADULTING_DEMO_SLUG, DEMO_SLUG, scheduledDates, type PublicShow } from "./types";
 
 export function demoShow(slug = DEMO_SLUG): PublicShow {
@@ -12,10 +12,15 @@ export function demoShow(slug = DEMO_SLUG): PublicShow {
       episodes: adulting.feed.episodes.map((episode) => ({
         ...episode,
         ...(/^SZN 2\b/i.test(episode.title) ? { season: { number: 2, source: "Episode title", text: "SZN 2" } } : {}),
-        people: adultingGuests[episode.id]?.map((name) => ({
-          name, role: "guest", source: "Show notes",
-          text: name === "Kayla Sloan" && episode.id === "5799776d0e1f69c7de9cbf20" ? "Kayla also known as AyoKaySlo" : name,
-        })),
+        people: [
+          ...(adultingHostCredits[episode.id] ? [{
+            name: "Jadah Quick", role: "host", source: "Show notes" as const, text: adultingHostCredits[episode.id],
+          }] : []),
+          ...(adultingGuests[episode.id] ?? []).map((name) => ({
+            name, role: "guest", source: "Show notes" as const,
+            text: name === "Kayla Sloan" && episode.id === "5799776d0e1f69c7de9cbf20" ? "Kayla also known as AyoKaySlo" : name,
+          })),
+        ],
       })),
       demo: true, claimed: true, bookable: true, audience: "",
       packages: [

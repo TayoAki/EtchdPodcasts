@@ -247,6 +247,12 @@ test("links the same Adulting guest to earlier and later episodes with playable 
     assert.equal(node.audio, episode.audio);
     assert(node.audio);
   }
+  const host = graph.nodes.find(({ kind, label }) => kind === "person" && label === "Jadah Quick")!;
+  const appearances = graph.edges.filter(({ target, role, source }) =>
+    target === host.id && role === "host" && source.includes(":episode:"));
+  assert.equal(appearances.length, 3);
+  assert(appearances.every(({ evidence }) => show.episodes.some(({ url, summary }) =>
+    url === evidence.url && summary.includes(evidence.text))));
 });
 
 test("uses source-owned clip timing and refuses invented chat citation IDs", async () => {

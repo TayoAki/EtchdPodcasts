@@ -45,7 +45,7 @@ export function PodcastChat({ slug, title, prompts, play }: {
       setTurns([...turns, { question, reply }]);
     } catch (error) {
       setTurns(turns);
-      setInput((draft) => draft || question);
+      if (submittedDraft) setInput((draft) => draft || question);
       setError(problem(error));
     } finally {
       setBusy(false);

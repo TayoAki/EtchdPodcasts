@@ -3,6 +3,7 @@ import { z } from "zod";
 import { directoryShow, discoverPodcasts } from "@/lib/podcasts/directory";
 import { guardMcp, mcpLimit, mcpReadOnly, mcpResponse, serveMcp } from "@/lib/podcasts/mcp";
 import { searchEpisodes } from "@/lib/podcasts/search";
+import { podcastGraph } from "@/lib/podcasts/graph";
 import { mcpShowPath, publicPath } from "@/lib/podcasts/types";
 
 const slug = z.string().regex(/^[a-z0-9-]{2,60}$/);
@@ -35,6 +36,13 @@ export async function POST(request: Request) {
   }, async ({ slug, query, limit }) => {
     const show = await directoryShow(slug);
     return show ? mcpResponse({ show: show.title, episodes: searchEpisodes(show, query, limit), mcp_url: absolute(mcpShowPath(slug)) }) : missing();
+  });
+  server.registerTool("get_podcast_graph", {
+    description: "Read the episode and topic graph for a listed podcast. Stable topic IDs let clients connect shows that mention the same topics. Publisher categories and inferred topic matches include source evidence. Paginate with nextOffset.",
+    inputSchema: { slug, limit: mcpLimit, offset: z.number().int().min(0).max(100_000).default(0) }, annotations: mcpReadOnly,
+  }, async ({ slug, limit, offset }) => {
+    const show = await directoryShow(slug);
+    return show ? mcpResponse(podcastGraph(show, limit, offset, show.sampleRss)) : missing();
   });
   server.registerTool("get_sponsorship_slots", {
     description: "Read currently available dates and USD package prices for a listed podcast. Demo dates cannot be purchased.",

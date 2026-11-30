@@ -1,15 +1,22 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Network, Play, Sparkles, X } from "lucide-react";
 import { Artwork } from "./Artwork";
 import { Status } from "./Access";
 import { McpConnector } from "./McpConnector";
+import { EpisodeLibrary } from "./EpisodeLibrary";
+import { PodcastGraph } from "./PodcastGraph";
+import { PodcastChat, audioTime } from "./PodcastChat";
 import { api, problem } from "@/lib/podcasts/client";
 import { dateLabel, estimatedProcessing, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
+import type { EpisodePage, ListeningEpisode } from "@/lib/podcasts/catalog";
+import type { PodcastGraph as Graph } from "@/lib/podcasts/graph";
+import type { AudioClip } from "@/lib/podcasts/chat";
 
-type Mode = "sponsor" | "episodes" | "ai";
+type Mode = "sponsor" | "episodes" | "ai" | "graph";
+type Playback = { episode: ListeningEpisode; clip?: AudioClip };
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 const monthName = (date: Date) => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
 const dayOffset = (date: string) => new Date(date + "T00:00:00Z");
@@ -41,9 +48,14 @@ function Calendar({ available, dates, toggle, locked }: { available: string[]; d
   </div>;
 }
 
-export function Storefront({ initial, checkout, booking }: { initial: PublicShow; checkout?: string; booking?: string }) {
+export function Storefront({ initial, episodes, graph, firstPlayable, tab, checkout, booking }: {
+  initial: PublicShow; episodes: EpisodePage; graph: Graph; firstPlayable?: ListeningEpisode; tab?: string; checkout?: string; booking?: string;
+}) {
   const [show, setShow] = useState(initial);
-  const [mode, setMode] = useState<Mode>(initial.bookable || initial.packages.length ? "sponsor" : "episodes");
+  const [mode, setMode] = useState<Mode>(() => {
+    if (!checkout && (tab === "episodes" || tab === "ai" || tab === "graph")) return tab;
+    return initial.bookable || initial.packages.length ? "sponsor" : "episodes";
+  });
   const [selected, setSelected] = useState<Package | null>(initial.packages[0] ?? null);
   const [dates, setDates] = useState<string[]>([]);
   const [hold, setHold] = useState<{ id: string; expires: number } | null>(null);
@@ -52,7 +64,34 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState(checkout === "return" ? "pending" : checkout === "cancel" ? "cancel" : "");
-  const [query, setQuery] = useState("");
+  const player = useRef<HTMLAudioElement>(null);
+  const [playback, setPlayback] = useState<Playback | null>(null);
+  const currentClip = useRef<AudioClip | undefined>(undefined);
+  const [audioError, setAudioError] = useState(false);
+
+  function playEpisode(episode: ListeningEpisode, clip?: AudioClip) {
+    const audio = player.current;
+    if (!audio || !episode.audio) return;
+    currentClip.current = clip;
+    setAudioError(false);
+    setPlayback({ episode, clip });
+    if (playback?.episode.audio !== episode.audio || playback.clip || clip || audio.error) audio.src = episode.audio;
+    if (clip && audio.readyState >= HTMLMediaElement.HAVE_METADATA) audio.currentTime = clip.start;
+    void audio.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
+  }
+
+  function closePlayer() {
+    const audio = player.current;
+    audio?.pause();
+    audio?.removeAttribute("src");
+    audio?.load();
+    currentClip.current = undefined;
+    setPlayback(null);
+  }
+
+  function startClip(audio: HTMLAudioElement) {
+    if (currentClip.current) audio.currentTime = currentClip.current.start;
+  }
 
   useEffect(() => {
     if (initial.bookable && !initial.demo) {
@@ -136,10 +175,9 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
     } finally { setBusy(false); }
   }
 
-  const episodes = show.episodes.filter((episode) => (episode.title + " " + episode.summary).toLowerCase().includes(query.toLowerCase().trim()));
   const subtotal = (selected?.price ?? 0) * dates.length;
   const processing = show.passProcessing ? estimatedProcessing(subtotal) : 0;
-  return <main className="show-page">
+  return <main className={"show-page" + (playback ? " with-player" : "")}>
     <div className="site-width">
       <div className="store-breadcrumb"><Link href="/"><ArrowLeft size={15}/> EtchdPodcasts</Link>{show.demo && <span>Demo storefront</span>}</div>
       <section className="show-banner">
@@ -148,6 +186,9 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
           <span className="show-overline"><AudioLines size={16}/> PODCAST & EPISODE LIBRARY</span>
           <h1>{show.title}</h1><p>{show.description}</p>
           {show.audience && <div className="audience">{show.audience}</div>}
+          {firstPlayable && <button className="button primary show-listen" type="button" onClick={() => { setMode("episodes"); playEpisode(firstPlayable); }}>
+            <Play size={16}/> Listen now
+          </button>}
           <div className="show-links">
             {show.apple && <a href={show.apple} rel="noreferrer" target="_blank">Apple Podcasts <ArrowUpRight size={13}/></a>}
             {show.spotify && <a href={show.spotify} rel="noreferrer" target="_blank">Spotify <ArrowUpRight size={13}/></a>}
@@ -159,7 +200,7 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
         {!show.claimed && <Link className="button outline claim-show" href={"/podcasts/claim/" + show.slug}>Claim this show <ArrowUpRight size={16}/></Link>}
       </section>
       <nav className="show-tabs" aria-label="Podcast sections">
-        {([["sponsor", "Sponsor the show", CalendarDays], ["episodes", "Episodes", ListMusic], ["ai", "AI search", Sparkles]] as const)
+        {([["sponsor", "Sponsor", CalendarDays], ["episodes", "Episodes", ListMusic], ["ai", "AI chat", Sparkles], ["graph", "Graph", Network]] as const)
           .map(([tab, title, Icon]) => <button className={mode === tab ? "current" : ""} type="button" key={tab} aria-pressed={mode === tab} onClick={() => setMode(tab)}><Icon size={18}/>{title}</button>)}
       </nav>
       {mode === "sponsor" && <div className="store-columns">
@@ -213,52 +254,38 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
           <p className="checkout-note"><LockKeyhole size={15}/>{show.demo ? "Demo only · no card required" : "Secure card checkout · 10-minute hold"}</p>
         </aside>}
       </div>}
-      {mode === "episodes" && <section className="panel episode-panel">
-        <div className="panel-heading"><h2>Episodes</h2><p>Imported from the podcast RSS feed.</p></div>
-        <label className="search-field"><Search size={18}/><input aria-label="Search episode titles and notes" placeholder="Search episode titles and notes" value={query} onChange={(event) => setQuery(event.target.value)}/></label>
-        <div className="episode-list">{episodes.map((episode) => <article key={episode.id}>
-          <span className="mini-icon lilac"><AudioLines size={19}/></span><div>{episode.published && <small>{dateLabel(episode.published, { month: "short", day: "numeric", year: "numeric" })}</small>}
-            <h3>{episode.title}</h3><p>{episode.summary}</p>{episode.url && <a className="inline-link" href={episode.url} target="_blank" rel="noreferrer">Open episode <ArrowUpRight size={13}/></a>}</div>
-        </article>)}{!episodes.length && <p className="muted">No matching episodes.</p>}</div>
-      </section>}
-      {mode === "ai" && <McpPanel show={show}/>}
+      {mode === "episodes" && <EpisodeLibrary slug={show.slug} initial={episodes} playingId={playback?.episode.id} play={playEpisode}/>}
+      {mode === "graph" && <PodcastGraph graph={graph} episodes={episodes.episodes} play={playEpisode}/>}
+      <div hidden={mode !== "ai"}>
+        <PodcastChat slug={show.slug} title={show.title} play={playEpisode}/>
+        <section className="panel mcp-panel chat-mcp">
+          <div className="panel-heading"><h2>Connect to your AI assistant</h2><p>Use this read-only MCP server to search episodes and quotes or explore the topic graph.</p></div>
+          <McpConnector path={mcpShowPath(show.slug)}/>
+        </section>
+      </div>
       <footer className="show-footer"><Link href="/">EtchdPodcasts</Link><Link href={publicPath(show.slug)}>{show.title}</Link></footer>
     </div>
+    <section className="podcast-player" aria-label="Podcast player" hidden={!playback}>
+      <div className="site-width player-inner">
+        <Artwork src={show.artwork} title="" className="player-art"/>
+        <div className="player-track" aria-live="polite">
+          <strong>{playback?.episode.title}</strong>
+          <span>{playback?.clip ? (playback.clip.end === undefined ? "From " : "Clip at ") + audioTime(playback.clip.start) : show.title}</span>
+        </div>
+        <audio ref={player} controls preload="none" aria-label={playback?.episode.title ? "Audio for " + playback.episode.title : "Episode audio"}
+          onLoadedMetadata={(event) => startClip(event.currentTarget)}
+          onPlay={(event) => {
+            const end = currentClip.current?.end;
+            if (end !== undefined && event.currentTarget.currentTime >= end) startClip(event.currentTarget);
+          }}
+          onTimeUpdate={(event) => {
+            const end = currentClip.current?.end;
+            if (end !== undefined && event.currentTarget.currentTime >= end) event.currentTarget.pause();
+          }}
+          onError={() => setAudioError(true)}/>
+        <button type="button" className="icon-button player-close" aria-label="Close player" onClick={closePlayer}><X size={20}/></button>
+        {audioError && <p className="player-error" role="status">The publisher audio could not load. {playback?.episode.url && <a className="inline-link" href={playback.episode.url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={13}/></a>}</p>}
+      </div>
+    </section>
   </main>;
-}
-
-function McpPanel({ show }: { show: PublicShow }) {
-  const path = mcpShowPath(show.slug);
-  const [error, setError] = useState("");
-  const [query, setQuery] = useState(show.demo ? "building in public" : "");
-  const [pending, setPending] = useState(false);
-  const [quotes, setQuotes] = useState<{ text: string; timestamp_seconds: number | null; source: string; episode: { title: string; url: string } }[] | null>(null);
-
-  async function search(event: FormEvent) {
-    event.preventDefault(); setPending(true); setError(""); setQuotes(null);
-    try {
-      const response = await fetch(path, {
-        method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_quotes", arguments: { query, limit: 4 } } }),
-      });
-      const body = await response.json();
-      if (!response.ok || !body.result || body.result.isError) throw new Error("Quote search is currently unavailable.");
-      setQuotes(JSON.parse(body.result.content[0].text).quotes);
-    } catch (error) { setError(problem(error)); }
-    finally { setPending(false); }
-  }
-
-  return <section className="panel mcp-panel">
-    <span className="feature-icon"><Sparkles size={23}/></span>
-    <div className="panel-heading"><h2>Connect the episode library</h2><p>Add this read-only MCP server as a custom connector in a supported version of Claude or ChatGPT. It searches the episode catalog and quotes from available transcripts.</p></div>
-    <McpConnector path={path} />
-    {show.sampleRss && !show.episodes.some((episode) => episode.transcript?.length)
-      ? <p className="muted">This feed publishes show notes and audio. Try <Link className="inline-link" href="/@the-good-signal">The Good Signal</Link> for a sample with searchable quotes.</p>
-      : <form className="quote-search" onSubmit={search}><label>Try a quote search<div className="connector"><input aria-label="Quote query" value={query} onChange={(event) => setQuery(event.target.value)} required maxLength={300} placeholder="A topic or phrase"/><button className="button outline" disabled={pending}>{pending ? <LoaderCircle size={16} className="spin"/> : <Search size={16}/>} Search</button></div></label></form>}
-    <Status text={error} error/>
-    {quotes && <div className="quotes">{quotes.length ? quotes.map((quote, index) => <figure key={index}><blockquote>“{quote.text}”</blockquote><figcaption>
-      {quote.episode.url ? <a href={quote.episode.url} target="_blank" rel="noreferrer">{quote.episode.title}</a> : quote.episode.title}
-      {quote.timestamp_seconds != null && ` · ${Math.floor(quote.timestamp_seconds / 60)}:${String(Math.floor(quote.timestamp_seconds % 60)).padStart(2, "0")}`} · {quote.source}
-    </figcaption></figure>) : <p className="muted">No matching quotes in available transcripts.</p>}</div>}
-  </section>;
 }

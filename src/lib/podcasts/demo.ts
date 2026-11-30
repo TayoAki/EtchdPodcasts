@@ -31,6 +31,12 @@ export function demoShow(slug = DEMO_SLUG): PublicShow {
       summary: "A look at the creative rituals that help independent makers build a lasting relationship with their audience.",
       transcript: [{ start: 932, text: "Give people something they can use twice, and they'll remember where they found it." }],
     },
+    {
+      title: "Make a creative habit stick", age: 25,
+      summary: "A short fictional audio demo about building a creative habit by starting with a small step.",
+      audio: "/podcast-art/good-signal-listening-demo.mp3",
+      transcript: [{ start: 5, end: 9.25, text: "A creative habit sticks when the next step is small enough to start today." }],
+    },
   ];
   return {
     slug: DEMO_SLUG, title: "The Good Signal",
@@ -46,7 +52,7 @@ export function demoShow(slug = DEMO_SLUG): PublicShow {
     dates: { "demo-pre": dates, "demo-mid": dates.filter((_, index) => index % 5 !== 1), "demo-bundle": dates.filter((_, index) => index % 2 === 0) },
     episodes: episodes.map(({ age, ...episode }, index) => ({
       ...episode, id: `signal-${index + 1}`, published: new Date(Date.now() - age * 86_400_000).toISOString().slice(0, 10),
-      url: "", audio: "", transcriptSource: "publisher",
+      url: "", audio: episode.audio ?? "", transcriptSource: "publisher",
     })),
   };
 }

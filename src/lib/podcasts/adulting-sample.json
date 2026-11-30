@@ -1,6 +1,7 @@
 {
   "rss": "https://anchor.fm/s/a9237eb4/podcast/rss",
   "feed": {
+    "categories": ["Education", "Self-Improvement"],
     "title": "Adulting Is Ghetto",
     "description": "The official audio guide to Adulthood! Join us as we discuss All things adulting from the following aspects of Adulthood. Finances, Relationships, Spirituality and even Health. This podcast is a great source to get all tips and tricks as you manage to survive Adulting, after all we already know Adulting is truly ghetto!",
     "artwork": "https://d3t3ozftmdmh3i.cloudfront.net/production/podcast_uploaded_nologo/28276757/28276757-1658537438368-99c5177cc997e.jpg",

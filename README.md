@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. **See an example** opens Adulting Is Ghetto with a 30-episode snapshot from [Jadah Quick’s podcast RSS feed](https://anchor.fm/s/a9237eb4/podcast/rss). Its packages and dates are for demonstration. The original feed can be imported separately and claimed by its owner. The Good Signal is a fictional sample with searchable quotes. Demo bookings collect no payment and store no brief. Local RSS previews persist in `.data/` using PGlite.
+Open http://localhost:3000. **See an example** opens Adulting Is Ghetto with a playable 30-episode snapshot from [Jadah Quick’s podcast RSS feed](https://anchor.fm/s/a9237eb4/podcast/rss). Its packages and dates are for demonstration. The original feed can be imported separately and claimed by its owner. The Good Signal is a fictional sample with searchable quotes and a timed audio clip. Demo bookings collect no payment and store no brief. Local RSS previews persist in `.data/` using PGlite.
 
 To try sign-in without email delivery, set `ETCHD_LOCAL_MAIL=1` in `.env.local`. The resulting page shows the sign-in link directly. Use this setting only for local development or a private preview. It is disabled when any Stripe key or PostgreSQL URL is configured.
 
@@ -31,6 +31,7 @@ Run `npm ci && npm run verify` on Node 22 to run the same typecheck, lint, tests
 4. Run `GET /api/podcasts/maintenance` every minute with `Authorization: Bearer <ETCHD_CRON_SECRET>`. This worker closes expired Checkout sessions and sends queued receipts and reminders. The hold starts when a sponsor confirms selected dates and continues while they fill in their brief and pay. It lasts ten minutes, and inventory is released once Stripe confirms Checkout can no longer accept payment. Booking and reminder dates use UTC. Optional card processing is an estimate based on standard US domestic card pricing. Actual fees depend on the connected Stripe account and payment method.
 5. Optionally supply `DEEPGRAM_API_KEY`. Pro creators can transcribe audio enclosures up to 95 MB individually from Studio. The original publisher continues to host the audio. Use **Sync RSS** to import new episodes.
 6. To enable the operator importer, set `ETCHD_ADMIN_EMAILS`, `PODCAST_INDEX_KEY`, and `PODCAST_INDEX_SECRET`. Operators can search Podcast Index, create individual previews, and send a claim email to a feed's listed owner after reviewing the result.
+7. Set a server-side `OPENROUTER_API_KEY` to enable generated podcast chat answers. The chat sends the recent conversation and short excerpts from public episode notes and transcripts to OpenRouter. Set `ETCHD_CHAT_MODEL` to override the default with a model that supports structured outputs. Without a key or during a provider error, chat shows matching source excerpts.
 
 ## Exercise Stripe in a sandbox
 
@@ -44,13 +45,18 @@ stripe listen --forward-to localhost:3000/api/podcasts/stripe/billing --forward-
 
 For CLI forwarding, use the signing secret it prints for both local webhook variables. Reserve a date, submit a brief, and complete Checkout with a [Stripe test card](https://docs.stripe.com/testing). Check that the booking is paid in Studio and the date disappears from availability. The public sample storefronts use an in-app demonstration, so run the Stripe test against your claimed test storefront.
 
+## Listen and search
+
+The **Episodes** tab searches the full imported catalog and plays the publisher's RSS audio. The **AI chat** tab answers questions about an individual show and cites episode notes or transcript excerpts. Audio with a timed transcript can play from the matching passage and stops at the cue end when the transcript supplies one. Audio with notes alone plays from the beginning. To try a timed clip, ask [The Good Signal](/@the-good-signal?tab=ai) how to make a creative habit stick.
+
 ## Connect an AI assistant
 
-Open **MCP directory** at `/podcasts/directory` to find sample storefronts and claimed shows whose owners have published them. Connect to `/api/podcasts/mcp` to use `discover_podcasts`, `search_episodes` for a listed show, and `get_sponsorship_slots` for public package prices and dates. Set `ETCHD_PUBLIC_URL` on deployed instances so these tools return canonical connector and storefront URLs.
+Open **MCP directory** at `/podcasts/directory` to find sample storefronts and claimed shows whose owners have published them. Connect to `/api/podcasts/mcp` to use `discover_podcasts`, `search_episodes`, `get_podcast_graph`, and `get_sponsorship_slots` for listed shows. Set `ETCHD_PUBLIC_URL` on deployed instances so these tools return canonical connector and storefront URLs.
 
-Use the MCP URL on the storefront’s **AI search** tab. An example endpoint is `http://localhost:3000/api/podcasts/mcp/the-good-signal`. Claude, ChatGPT, and other MCP clients need to be able to reach the deployment URL and allow custom remote MCP connectors.
+Use the MCP URL on the storefront’s **AI chat** tab. An example endpoint is `http://localhost:3000/api/podcasts/mcp/the-good-signal`. Claude, ChatGPT, and other MCP clients need to be able to reach the deployment URL and allow custom remote MCP connectors.
 
 - `search_episodes` searches title and show notes, with optional transcribed-audio matches. An empty query lists recent episodes.
 - `search_quotes` returns actual transcript excerpts, their source, and timestamps when available. It searches the published transcript in up to six RSS-linked candidates per request, plus available indexed transcripts. Episodes without transcripts provide metadata only.
+- `get_podcast_graph` returns paginated show, episode, publisher category, and topic nodes with evidence for each edge. Topic matches come from titles and show notes. Stable category and topic IDs allow clients to join graphs from different shows. The storefront **Graph** tab shows topics from the first catalog page.
 
 The MCP endpoint exposes public episode data. Sponsor scripts, contact details, and payouts stay in Studio.

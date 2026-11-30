@@ -69,6 +69,13 @@ export function browserShow(show: PublicShow): PublicShow {
   })) };
 }
 
+export async function podcastCatalog(slug: string) {
+  if (isDemoSlug(slug)) return demoShow(slug);
+  if (!hasDatabase() || !/^[a-z0-9-]{2,60}$/.test(slug)) return null;
+  const show = await lookupShow(slug);
+  return show ? { ...show.feed, slug } : null;
+}
+
 export async function importFeed(url: string) {
   const sql = await db();
   const existing = (await sql.query<{ slug: string }>("SELECT slug FROM etchd_shows WHERE rss_url = $1", [url]))[0];

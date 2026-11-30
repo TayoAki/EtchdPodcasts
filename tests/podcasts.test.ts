@@ -9,6 +9,9 @@ import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../
 import { attachBrief, bookingTotals, holdDates, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings, startCheckout } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
 import { demoShow } from "../src/lib/podcasts/demo";
+import { episodePage } from "../src/lib/podcasts/catalog";
+import { podcastEvidence, resolvePodcastReply } from "../src/lib/podcasts/chat";
+import { podcastGraph } from "../src/lib/podcasts/graph";
 import { directoryShow, discoverPodcasts } from "../src/lib/podcasts/directory";
 import { mergeEpisodes, parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
 import { downloadPublic } from "../src/lib/podcasts/public-http";
@@ -55,7 +58,7 @@ test("parses RSS metadata, feed ownership, episode identity and linked transcrip
   assert.deepEqual(result.feed.days, [4]);
   assert.equal(result.feed.episodes[0].transcriptKind, "text/vtt");
   assert.throws(() => parseFeed("<!DOCTYPE rss><rss></rss>", "https://example.org"), /valid podcast RSS/);
-  assert.deepEqual(parseTranscript("WEBVTT\n\n00:00:10.500 --> 00:00:12.000\nHello podcast!\n", "text/vtt"), [{ start: 10.5, text: "Hello podcast!" }]);
+  assert.deepEqual(parseTranscript("WEBVTT\n\n00:00:10.500 --> 00:00:12.000\nHello podcast!\n", "text/vtt"), [{ start: 10.5, end: 12, text: "Hello podcast!" }]);
 });
 
 test("rejects downloads to non-public hosts", async () => {
@@ -118,7 +121,56 @@ test("discovers and parses standard SubRip transcripts with timestamps", () => {
   const [episode] = feed.episodes;
   assert.equal(episode.transcriptUrl, url + "captions.srt");
   assert.deepEqual(parseTranscript("1\n00:00:03,500 --> 00:00:04,000\nHello podcast!\n", episode.transcriptKind!),
-    [{ start: 3.5, text: "Hello podcast!" }]);
+    [{ start: 3.5, end: 4, text: "Hello podcast!" }]);
+});
+
+test("uses audio enclosures before other enclosure types and imports publisher categories", () => {
+  const { feed } = parseFeed(`<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
+    <title>Listening</title><itunes:category text="Education"><itunes:category text="Self-Improvement"/></itunes:category>
+    <item><title>First episode</title><enclosure url="/art.png" type="image/png"/>
+    <enclosure url="/episode.mp3" type="audio/mpeg"/></item></channel></rss>`, "https://publisher.example.org/rss");
+  assert.deepEqual(feed.categories, ["Education", "Self-Improvement"]);
+  assert.equal(feed.episodes[0].audio, "https://publisher.example.org/episode.mp3");
+});
+
+test("searches and pages the catalog while returning only public listening fields", () => {
+  const sample = demoShow(ADULTING_DEMO_SLUG);
+  const first = episodePage(sample.episodes);
+  assert.equal(first.total, 30);
+  assert.equal(first.nextOffset, 24);
+  const second = episodePage(sample.episodes, "", first.nextOffset!);
+  assert.equal(second.episodes.length, 6);
+  const last = sample.episodes.at(-1)!;
+  assert.equal(second.episodes.at(-1)?.audio, last.audio);
+  assert.equal(second.nextOffset, null);
+  const match = episodePage([{ ...last, transcriptUrl: "https://example.org/transcript", transcript: [{ text: "Example" }] }], last.title);
+  assert.deepEqual(Object.keys(match.episodes[0]).sort(), ["audio", "id", "published", "summary", "title", "url"]);
+});
+
+test("uses stable graph nodes and publisher evidence without exposing private storefront data", () => {
+  const sample = demoShow(ADULTING_DEMO_SLUG);
+  const first = podcastGraph(sample, 20, 0, sample.sampleRss);
+  const next = podcastGraph(sample, 20, first.nextOffset!, sample.sampleRss);
+  assert.equal(first.totalEpisodes, 30);
+  assert.equal(next.nextOffset, null);
+  assert.equal(first.nodes.filter(({ kind }) => kind === "episode").length, 20);
+  assert.deepEqual(first.nodes.filter(({ kind }) => kind === "category"), next.nodes.filter(({ kind }) => kind === "category"));
+  assert(first.edges.some(({ evidence }) => evidence.source === "RSS category" && evidence.text === "Education"));
+  assert([...first.edges, ...next.edges].some(({ target, evidence }) => target === "topic:real-estate" && /real estate/i.test(evidence.text)));
+  assert(!JSON.stringify(first).includes("Host-read mid-roll"));
+});
+
+test("uses source-owned clip timing and refuses invented chat citation IDs", async () => {
+  const question = { role: "user", content: "How can I make a creative habit stick?" } as const;
+  const evidence = await podcastEvidence(demoShow(), [question]);
+  const clip = evidence.find(({ clip }) => clip);
+  assert.deepEqual(clip?.clip, { start: 5, end: 9.25 });
+  assert.equal(clip?.episode.audio, "/podcast-art/good-signal-listening-demo.mp3");
+  assert(clip);
+  assert.equal(resolvePodcastReply({ answer: "Fabricated", citation_ids: ["source-666"] }, evidence), null);
+  assert.deepEqual(resolvePodcastReply({ answer: "Start small.", citation_ids: [clip.id], start: 999 }, evidence)?.citations, [clip]);
+  const notes = await podcastEvidence(demoShow(ADULTING_DEMO_SLUG), [{ role: "user", content: "What episodes cover investing in real estate?" }]);
+  assert(notes.length > 0 && notes.every(({ source, clip }) => source === "RSS show notes" && !clip));
 });
 
 test("matches real source quotes and episode metadata", async () => {

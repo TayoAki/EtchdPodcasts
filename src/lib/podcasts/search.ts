@@ -8,7 +8,9 @@ function episodeResult(episode: Episode) {
   return { id: episode.id, title: episode.title, summary: episode.summary, date: episode.published, url: episode.url, audio_url: episode.audio };
 }
 
-export function searchEpisodes(show: PublicShow, query: string, limit: number) {
+type EpisodeSource = Pick<PublicShow, "episodes">;
+
+export function searchEpisodes(show: EpisodeSource, query: string, limit: number) {
   const words = terms(query);
   return show.episodes.map((episode) => ({
     episode, score: relevance(episode.title, words) * 3 + relevance(episode.summary, words)
@@ -29,7 +31,7 @@ export async function episodeTranscript(episode: Episode) {
   return { segments: [], source: "" };
 }
 
-export async function searchQuotes(show: PublicShow, query: string, limit: number, episodeId?: string) {
+export async function searchQuotes(show: EpisodeSource, query: string, limit: number, episodeId?: string) {
   const words = terms(query);
   if (!words.length) return [];
   const candidates = episodeId ? show.episodes.filter((entry) => entry.id === episodeId) : show.episodes;
@@ -39,10 +41,10 @@ export async function searchQuotes(show: PublicShow, query: string, limit: numbe
   const found = await Promise.all(eligible.map(async (episode) => {
     const { segments, source } = await episodeTranscript(episode);
     return segments.map((segment) => ({
-      text: segment.text, timestamp_seconds: segment.start ?? null, source, episode: episodeResult(episode),
+      text: segment.text, timestamp_seconds: segment.start ?? null, end_seconds: segment.end ?? null, source, episode: episodeResult(episode),
       score: relevance(segment.text, words) + (segment.text.toLowerCase().includes(query.toLowerCase()) ? 3 : 0),
     })).filter((result) => result.score > 0);
   }));
   return found.flat().sort((a, b) => b.score - a.score).slice(0, limit)
-    .map(({ text, timestamp_seconds, source, episode }) => ({ text, timestamp_seconds, source, episode }));
+    .map(({ text, timestamp_seconds, end_seconds, source, episode }) => ({ text, timestamp_seconds, end_seconds, source, episode }));
 }

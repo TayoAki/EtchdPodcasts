@@ -26,11 +26,11 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       <div className="site-width directory-intro-inner">
         <div>
           <h1>Podcast MCP directory</h1>
-          <p>Find a show, explore its episode library, or connect its MCP server to your AI assistant.</p>
+          <p>Find a show, listen to its episodes, or connect its MCP server to your AI assistant.</p>
         </div>
         <div className="panel directory-connection">
           <h2>Connect the directory</h2>
-          <p>Use one connector to discover shows, search episodes, and check sponsorship dates.</p>
+          <p>Use one connector to discover shows, search episodes, explore topic graphs, and check sponsorship dates.</p>
           <McpConnector path={mcpDirectoryPath} label="Directory MCP endpoint" />
         </div>
       </div>
@@ -48,7 +48,11 @@ export default async function Directory({ searchParams }: { searchParams: Promis
         </div>
         <p>{podcast.description}</p>
         <McpConnector path={podcast.mcp_path} label={podcast.title + " MCP endpoint"} />
-        <Link className="inline-link" href={podcast.storefront_path}>Open storefront <ArrowUpRight size={15}/></Link>
+        <div className="directory-links">
+          <Link className="inline-link" href={podcast.storefront_path + "?tab=episodes"}>Browse episodes <ArrowUpRight size={15}/></Link>
+          <Link className="inline-link" href={podcast.storefront_path + "?tab=graph"}>Topic graph <ArrowUpRight size={15}/></Link>
+          <Link className="inline-link" href={podcast.storefront_path}>Sponsor <ArrowUpRight size={15}/></Link>
+        </div>
       </article>)}</div> : <div className="panel empty"><Search size={25}/><h2>No matching podcasts</h2><p>Try a show name or a shorter search.</p></div>}
       {(offset > 0 || next_offset !== null) && <nav className="directory-pagination" aria-label="Podcast results pages">
         {offset > 0 && <Link className="button outline" href={pageLink(Math.max(0, offset - pageSize))}><ArrowLeft size={16}/> Previous</Link>}

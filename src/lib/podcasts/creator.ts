@@ -13,7 +13,7 @@ export async function saveSettings(slug: string, email: string, settings: Settin
 }
 
 type Deepgram = { results?: { channels?: { alternatives?: {
-  transcript?: string; paragraphs?: { paragraphs?: { sentences?: { text: string; start: number }[] }[] };
+  transcript?: string; paragraphs?: { paragraphs?: { sentences?: { text: string; start: number; end?: number }[] }[] };
 }[] }[] } };
 
 export async function transcribe(slug: string, email: string, id: string) {
@@ -36,7 +36,7 @@ export async function transcribe(slug: string, email: string, id: string) {
   const result = await response.json() as Deepgram;
   const alternative = result.results?.channels?.[0]?.alternatives?.[0];
   const segments: Segment[] = (alternative?.paragraphs?.paragraphs ?? []).flatMap((paragraph) =>
-    (paragraph.sentences ?? []).map(({ text, start }) => ({ text, start })));
+    (paragraph.sentences ?? []).map(({ text, start, end }) => ({ text, start, end })));
   if (!segments.length && alternative?.transcript) {
     for (const text of alternative.transcript.match(/[\s\S]{1,900}/g) ?? []) segments.push({ text });
   }

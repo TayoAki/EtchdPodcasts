@@ -38,12 +38,21 @@ export function parseFeed(xml: string, feedUrl: string) {
   const rawDescription = first(channel.description, channel["itunes:summary"]);
   const website = webUrl(string(channel.link), feedUrl);
   const linkSources = rawDescription + " " + website + " " + list(channel["atom:link"]).map((link) => string(obj(link)["@_href"])).join(" ");
+  const publisherCategories = list(channel["itunes:category"]).flatMap((raw) => {
+    const category = obj(raw);
+    return [category, ...list(category["itunes:category"]).map(obj)]
+      .map((entry) => plainText(string(entry["@_text"]), 100));
+  });
+  const categories = [...new Set([...publisherCategories, ...list(channel.category).map((entry) => plainText(string(entry), 100))].filter(Boolean))].slice(0, 12);
   const episodes = new Map<string, Episode>();
   for (const raw of list(channel.item).slice(0, 1000)) {
     const item = obj(raw);
     const title = plainText(string(item.title), 220);
     if (!title) continue;
-    const audio = webUrl(string(obj(item.enclosure)["@_url"]), feedUrl);
+    const enclosures = list(item.enclosure).map(obj);
+    const audio = enclosures
+      .sort((a, b) => Number(/^audio\//i.test(string(b["@_type"]))) - Number(/^audio\//i.test(string(a["@_type"]))))
+      .map((enclosure) => webUrl(string(enclosure["@_url"]), feedUrl)).find(Boolean) ?? "";
     const url = webUrl(string(item.link), feedUrl) || audio;
     const guid = string(item.guid);
     const date = new Date(string(item.pubDate));
@@ -71,6 +80,7 @@ export function parseFeed(xml: string, feedUrl: string) {
     website, apple: platform(linkSources, "podcasts.apple.com", /\/podcast\//),
     spotify: platform(linkSources, "open.spotify.com", /^\/show\//),
     days: days.slice(0, 1).length ? days.slice(0, 1) : [4], episodes: all,
+    ...(categories.length ? { categories } : {}),
   };
   const ownerEmail = first(obj(channel["itunes:owner"])["itunes:email"]).trim().toLowerCase();
   return { feed, ownerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) ? ownerEmail : "", rawDescription };
@@ -120,7 +130,9 @@ export function parseTranscript(body: string, kind: string): Segment[] {
         const entry = obj(raw);
         const text = plainText(first(entry.body, entry.text), 2000);
         const start = Number(entry.startTime ?? entry.start);
-        return text ? [{ text, start: Number.isFinite(start) ? start : undefined }] : [];
+        const end = Number(entry.endTime ?? entry.end);
+        return text ? [{ text, start: Number.isFinite(start) && start >= 0 ? start : undefined,
+          ...(Number.isFinite(end) && end > start ? { end } : {}) }] : [];
       });
     } catch { return []; }
   }
@@ -129,9 +141,12 @@ export function parseTranscript(body: string, kind: string): Segment[] {
       const lines = cue.split(/\r?\n/);
       const stamp = lines.findIndex((line) => line.includes(" --> "));
       if (stamp < 0) return [];
-      const start = seconds(lines[stamp].split(" --> ")[0].trim());
+      const [from, to] = lines[stamp].split(" --> ");
+      const start = seconds(from.trim());
+      const end = seconds(to.trim().split(/\s+/)[0]);
       const text = plainText(lines.slice(stamp + 1).join(" "), 2000);
-      return text ? [{ text, start: Number.isFinite(start) ? start : undefined }] : [];
+      return text ? [{ text, start: Number.isFinite(start) && start >= 0 ? start : undefined,
+        ...(Number.isFinite(end) && end > start ? { end } : {}) }] : [];
     });
   }
   return (body.match(/[\s\S]{1,1000}(?:\s|$)|[\s\S]{1,1000}/g) ?? []).slice(0, 1000)

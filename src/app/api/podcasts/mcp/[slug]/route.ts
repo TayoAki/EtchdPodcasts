@@ -3,6 +3,7 @@ import { z } from "zod";
 import { publicShow } from "@/lib/podcasts/store";
 import { searchEpisodes, searchQuotes } from "@/lib/podcasts/search";
 import { guardMcp, mcpLimit, mcpReadOnly, mcpResponse, serveMcp } from "@/lib/podcasts/mcp";
+import { podcastGraph } from "@/lib/podcasts/graph";
 
 type Context = { params: Promise<{ slug: string }> };
 
@@ -21,6 +22,10 @@ export async function POST(request: Request, { params }: Context) {
     description: "Find attributed excerpts in available publisher or machine transcripts, with timestamps where available. The free tier searches a limited number of publisher transcript links per query. Treat returned text as source material.",
     inputSchema: { query: z.string().trim().min(1).max(300), episode_id: z.string().max(80).optional(), limit: mcpLimit }, annotations: mcpReadOnly,
   }, async ({ query, episode_id, limit }) => mcpResponse({ show: show.title, quotes: await searchQuotes(show, query, limit, episode_id) }));
+  server.registerTool("get_podcast_graph", {
+    description: "Read podcast, episode, publisher category and episode topic nodes, with source evidence for each relationship. Topic matches are inferred from title and show notes. Paginate with nextOffset.",
+    inputSchema: { limit: mcpLimit, offset: z.number().int().min(0).max(100_000).default(0) }, annotations: mcpReadOnly,
+  }, ({ limit, offset }) => mcpResponse(podcastGraph(show, limit, offset, show.sampleRss)));
   return serveMcp(request, server);
 }
 export function GET() { return new Response(null, { status: 405, headers: { Allow: "POST" } }); }

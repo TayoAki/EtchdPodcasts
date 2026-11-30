@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Storefront } from "@/components/Storefront";
 import { browserShow, publicShow } from "@/lib/podcasts/store";
+import { episodePage, episodePageSize } from "@/lib/podcasts/catalog";
+import { podcastGraph } from "@/lib/podcasts/graph";
 
-type Context = { params: Promise<{ slug: string }>; searchParams: Promise<{ checkout?: string; booking?: string }> };
+type Context = { params: Promise<{ slug: string }>; searchParams: Promise<{ checkout?: string; booking?: string; tab?: string }> };
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: Context): Promise<Metadata> {
   const show = await publicShow((await params).slug);
@@ -13,5 +15,8 @@ export default async function Show({ params, searchParams }: Context) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const found = await publicShow(slug);
   if (!found) notFound();
-  return <Storefront initial={browserShow(found)} checkout={query.checkout} booking={query.booking}/>;
+  const firstPlayable = found.episodes.find((episode) => episode.audio);
+  return <Storefront key={slug} initial={browserShow(found)} episodes={episodePage(found.episodes)}
+    graph={podcastGraph(found, episodePageSize, 0, found.sampleRss)}
+    firstPlayable={firstPlayable && episodePage([firstPlayable]).episodes[0]} tab={query.tab} checkout={query.checkout} booking={query.booking}/>;
 }

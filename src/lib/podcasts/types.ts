@@ -1,4 +1,4 @@
-export type Segment = { text: string; start?: number };
+export type Segment = { text: string; start?: number; end?: number };
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;
   audio: string; transcriptUrl?: string; transcriptKind?: string;
@@ -7,6 +7,7 @@ export type Episode = {
 export type Feed = {
   title: string; description: string; artwork: string; website: string;
   apple: string; spotify: string; days: number[]; episodes: Episode[];
+  categories?: string[];
 };
 export type Package = {
   id: string; title: string; description: string; placement: "Pre-roll" | "Mid-roll" | "Post-roll" | "Guest spot" | "Bundle";

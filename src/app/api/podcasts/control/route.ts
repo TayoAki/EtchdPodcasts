@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { account, browserShow, lookupShow, ownedShow, PodcastError, publicShow, refreshFeed } from "@/lib/podcasts/store";
+import { account, browserShow, lookupShow, ownedShow, podcastCatalog, PodcastError, publicShow, refreshFeed } from "@/lib/podcasts/store";
 import { adminEmails, consumeLogin, feedCode, localMail, sessionCookie, sessionEmail, signOut, startClaim, startLogin, verifyFeed } from "@/lib/podcasts/auth";
 import { bookingStatus, expireBookings, holdDates, markAired, releaseDates, showBookings, startCheckout } from "@/lib/podcasts/bookings";
 import { billingPortal, connectAccount, refreshConnect, syncSubscription, upgrade } from "@/lib/podcasts/stripe";
@@ -10,6 +10,8 @@ import { hasDatabase, db } from "@/lib/podcasts/db";
 import { flushMail } from "@/lib/podcasts/mail";
 import { webUrl } from "@/lib/podcasts/public-http";
 import { placements } from "@/lib/podcasts/types";
+import { episodePage } from "@/lib/podcasts/catalog";
+import { podcastReply } from "@/lib/podcasts/chat";
 import { clientIp, limited } from "@/lib/rate-limit";
 
 export const maxDuration = 180;
@@ -34,6 +36,9 @@ const settings = z.object({
 const brief = z.object({ brand: required(140), email, script: required(6000), cta: url, notes: optional(600) });
 
 const actions = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("chat"), slug, messages: z.array(z.object({
+    role: z.enum(["user", "assistant"]), content: required(2400),
+  })).min(1).max(9).refine((items) => items.at(-1)?.role === "user", "Ask a question to continue.") }),
   z.object({ action: z.literal("import"), url: required(2000) }),
   z.object({ action: z.literal("login"), email, returnSlug: slug.optional() }),
   z.object({ action: z.literal("confirm"), token: required(64) }),
@@ -61,6 +66,14 @@ export async function POST(request: NextRequest) {
   try {
     sameOrigin(request);
     const input = actions.parse(await jsonBody(request));
+    if (input.action === "chat") {
+      if (limited("etchd:chat:" + clientIp(request), 8, 60_000) || limited("etchd:chat:all", 90, 60_000)) {
+        throw new PodcastError("Podcast chat is busy. Try again in a minute.", 429);
+      }
+      const show = await podcastCatalog(input.slug);
+      if (!show) throw new PodcastError("Podcast not found.", 404);
+      return json(await podcastReply(show, input.messages));
+    }
     const limit = ["import","login","claim","confirm","verify-feed","outreach","hold"].includes(input.action) ? 10 : 45;
     if (limited(`etchd:${input.action}:${clientIp(request)}`, limit, 60_000)) throw new PodcastError("Too many requests. Try again in a minute.", 429);
     if (!hasDatabase() && !(input.action === "checkout" || input.action === "hold")) throw new PodcastError("The podcast database is not configured.", 503);
@@ -129,6 +142,14 @@ export async function GET(request: NextRequest) {
   try {
     const query = request.nextUrl.searchParams;
     if (limited("etchd:info:" + clientIp(request), 100, 60_000)) throw new PodcastError("Too many requests. Try again shortly.", 429);
+    if (query.has("episodes")) {
+      const name = slug.parse(query.get("episodes"));
+      const term = z.string().trim().max(300).parse(query.get("q") ?? "");
+      const offset = z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).parse(query.get("offset") ?? "0");
+      const show = await podcastCatalog(name);
+      if (!show) throw new PodcastError("Podcast not found.", 404);
+      return json(episodePage(show.episodes, term, offset));
+    }
     if (query.has("public")) {
       const name = slug.parse(query.get("public"));
       const show = await publicShow(name);

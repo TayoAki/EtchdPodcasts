@@ -128,9 +128,13 @@ test("uses audio enclosures before other enclosure types and imports publisher c
   const { feed } = parseFeed(`<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
     <title>Listening</title><itunes:category text="Education"><itunes:category text="Self-Improvement"/></itunes:category>
     <item><title>First episode</title><enclosure url="/art.png" type="image/png"/>
-    <enclosure url="/episode.mp3" type="audio/mpeg"/></item></channel></rss>`, "https://publisher.example.org/rss");
+    <enclosure url="/episode.mp3" type="audio/mpeg"/></item>
+    <item><title>Artwork only</title><enclosure url="/image" type="image/png"/><enclosure url="/fallback.webp?width=600"/></item>
+    <item><title>Untyped audio</title><enclosure url="/audio-without-extension"/></item></channel></rss>`, "https://publisher.example.org/rss");
   assert.deepEqual(feed.categories, ["Education", "Self-Improvement"]);
   assert.equal(feed.episodes[0].audio, "https://publisher.example.org/episode.mp3");
+  assert.equal(feed.episodes[1].audio, "");
+  assert.equal(feed.episodes[2].audio, "https://publisher.example.org/audio-without-extension");
 });
 
 test("searches and pages the catalog while returning only public listening fields", () => {

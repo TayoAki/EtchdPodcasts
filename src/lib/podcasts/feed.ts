@@ -15,6 +15,19 @@ const episodeVariant = (episode: Episode) => JSON.stringify([episodeKey(episode)
 const audioKey = ({ url, audio }: Episode) => JSON.stringify([url, audio]);
 const timedTranscript = /vtt|srt|subrip/i;
 
+function enclosureAudio(input: unknown, feedUrl: string) {
+  const choices = list(input).map((raw) => {
+    const enclosure = obj(raw);
+    return { url: webUrl(string(enclosure["@_url"]), feedUrl), type: string(enclosure["@_type"]).split(";")[0].trim().toLowerCase() };
+  }).filter(({ url }) => url);
+  const typed = choices.find(({ type }) => type.startsWith("audio/"));
+  if (typed) return typed.url;
+  const fallback = choices.find(({ type, url }) =>
+    (!type || type.startsWith("video/") || ["application/octet-stream", "application/ogg"].includes(type))
+      && !/\.(?:apng|avif|gif|ico|jpe?g|png|svg|webp)$/i.test(new URL(url).pathname));
+  return fallback?.url ?? "";
+}
+
 export function plainText(value: string, limit: number) {
   return value.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
@@ -49,10 +62,7 @@ export function parseFeed(xml: string, feedUrl: string) {
     const item = obj(raw);
     const title = plainText(string(item.title), 220);
     if (!title) continue;
-    const enclosures = list(item.enclosure).map(obj);
-    const audio = enclosures
-      .sort((a, b) => Number(/^audio\//i.test(string(b["@_type"]))) - Number(/^audio\//i.test(string(a["@_type"]))))
-      .map((enclosure) => webUrl(string(enclosure["@_url"]), feedUrl)).find(Boolean) ?? "";
+    const audio = enclosureAudio(item.enclosure, feedUrl);
     const url = webUrl(string(item.link), feedUrl) || audio;
     const guid = string(item.guid);
     const date = new Date(string(item.pubDate));

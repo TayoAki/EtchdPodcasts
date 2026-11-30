@@ -9,7 +9,10 @@ export const articleCopy = z.object({
 });
 export type ArticleCopy = z.infer<typeof articleCopy>;
 
-export type ArticleSource = { id: string; title: string; url: string; audio: string; audioKind?: "hls" };
+export type ArticleSource = {
+  id: string; title: string; url: string; audio: string; audioKind?: "hls";
+  passage?: { start: number; label: string };
+};
 export function articleSource({ id, title, url, audio, audioKind }: Episode): ArticleSource {
   return { id, title, url, audio, audioKind };
 }

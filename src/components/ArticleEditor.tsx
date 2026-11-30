@@ -14,6 +14,7 @@ export function ArticleEditor({ slug, episodes, published, onChange }: {
   onChange: (update: (articles: StudioArticle[]) => StudioArticle[]) => void;
 }) {
   const [selected, setSelected] = useState("");
+  const [angle, setAngle] = useState("");
   const [draft, setDraft] = useState<ArticleCopy>();
   const [opened, setOpened] = useState<{ path: string; revision: number; notes: string }>();
   const [busy, setBusy] = useState("");
@@ -23,9 +24,9 @@ export function ArticleEditor({ slug, episodes, published, onChange }: {
     setBusy(action); setFeedback(undefined);
     try {
       if (action === "draft-article" || action === "open-article") {
-        const key = action === "draft-article" ? { episodeId: target } : { path: target };
+        const key = action === "draft-article" ? { episodeId: target, angle } : { path: target };
         const { copy, ...article } = await api<{ copy: ArticleCopy; notes: string; path: string; revision: number }>({ action, slug, ...key });
-        setDraft(copy); setOpened(article); setSelected("");
+        setDraft(copy); setOpened(article); setSelected(""); setAngle("");
         if (action === "draft-article") onChange((posts) => posts.some((post) => post.path === article.path) ? posts :
           [{ id: target, path: article.path, title: copy.title, live: false, revision: article.revision }, ...posts]);
       } else if ((action === "publish-article" || action === "save-article") && draft && opened) {
@@ -43,12 +44,13 @@ export function ArticleEditor({ slug, episodes, published, onChange }: {
   }
   return <section className="panel field-grid blog-editor">
     <div className="panel-heading"><h2>Podcast blog</h2><p>Choose an episode, review the AI draft against its notes, then publish it on your show’s blog.</p></div>
-    {!draft && <label>Source episode<select value={selected} disabled={!!busy} onChange={(event) => setSelected(event.target.value)}>
+    {!draft && <label>Source episode<select value={selected} disabled={!!busy} onChange={(event) => { setSelected(event.target.value); setAngle(""); }}>
       <option value="">Choose an episode</option>{available.map((ep) => <option key={ep.id} value={ep.id}>{ep.title}</option>)}
     </select></label>}
+    {!draft && selected && <label>Reader’s question (optional)<input value={angle} disabled={!!busy} maxLength={300} onChange={(event) => setAngle(event.target.value)}/></label>}
     {!draft && <button className="button outline" type="button" disabled={!selected || !!busy} onClick={() => run("draft-article", selected)}>{busy === "draft-article" ? "Writing draft…" : "Generate article draft"}</button>}
     {draft && opened && <form className="field-grid" onSubmit={(event) => { event.preventDefault(); void run("publish-article", opened.path); }}>
-      <details><summary>Review source notes</summary><p>{opened.notes}</p></details>
+      <details><summary>Review episode evidence</summary>{opened.notes.split(/\n\s*\n/).map((part, i) => <p key={i}>{part}</p>)}</details>
       <fieldset disabled={!!busy} className="field-grid">
         <label>Article title<input required maxLength={150} value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })}/></label>
         <label>Opening answer<textarea required maxLength={320} value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })}/></label>

@@ -10,6 +10,7 @@ import { attachBrief, bookingTotals, holdDates, markAired, recordCheckout, recor
 import { db } from "../src/lib/podcasts/db";
 import { blogPaths, createArticleDraft, hasArticles, readBlog, saveArticle } from "../src/lib/podcasts/blog";
 import { articleCopy } from "../src/lib/podcasts/article-copy";
+import { articleEvidence } from "../src/lib/podcasts/article-evidence";
 import { demoShow } from "../src/lib/podcasts/demo";
 import { episodePage } from "../src/lib/podcasts/catalog";
 import { podcastEvidence, resolvePodcastReply } from "../src/lib/podcasts/chat";
@@ -58,10 +59,24 @@ test("the Adulting blog covers the full catalog and keeps distinct article paths
       cited.add(episode.id);
       assert.match(episode.url, /^https:\/\//);
       assert.match(episode.audio, /^https:\/\//);
+      assert.ok(episode.passage?.label);
+      assert.ok(Number.isInteger(episode.passage.start) && episode.passage.start >= 0);
     }
   }
   assert.deepEqual(cited, new Set(demoShow(ADULTING_DEMO_SLUG).episodes.map(({ id }) => id)));
   assert.equal(await readBlog("the-good-signal"), null);
+});
+
+test("the editor and writer share a bounded snapshot of episode notes and separated transcript passages", async () => {
+  const episode = demoShow(ADULTING_DEMO_SLUG).episodes[0];
+  assert.equal(await articleEvidence(episode), episode.summary.trim().slice(0, 5500));
+  const transcript = ["INTRO", "MIDDLE", "LAST"].map((name) => ({ text: (name + " ").repeat(2000) }));
+  const snapshot = await articleEvidence({ ...episode, transcript, transcriptSource: "audio" });
+  assert.ok(snapshot.startsWith(episode.summary.trim().slice(0, 5500)));
+  for (const [i, word] of ["INTRO", "MIDDLE", "LAST"].entries()) {
+    assert.ok(snapshot.includes("Passage " + (i + 1) + " (machine transcript)\n" + word));
+  }
+  assert.ok(snapshot.length < episode.summary.length + 12_200);
 });
 
 test("only published owner drafts appear on the blog and in the sitemap, at a stable URL", async () => {

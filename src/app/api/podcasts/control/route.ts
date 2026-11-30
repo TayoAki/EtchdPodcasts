@@ -15,6 +15,7 @@ import { podcastGraph } from "@/lib/podcasts/graph";
 import { podcastReply } from "@/lib/podcasts/chat";
 import { clientIp, limited } from "@/lib/rate-limit";
 import { articleCopy } from "@/lib/podcasts/article-copy";
+import { articleEvidence } from "@/lib/podcasts/article-evidence";
 import { writeArticle } from "@/lib/podcasts/article-writer";
 import { createArticleDraft, saveArticle } from "@/lib/podcasts/blog";
 
@@ -42,7 +43,7 @@ const settings = z.object({
 const brief = z.object({ brand: required(140), email, script: required(6000), cta: url, notes: optional(600) });
 
 const actions = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("draft-article"), slug, episodeId: id }),
+  z.object({ action: z.literal("draft-article"), slug, episodeId: id, angle: optional(300) }),
   z.object({ action: z.literal("publish-article"), slug, path: articlePath, copy: articleCopy, revision }),
   z.object({ action: z.literal("save-article"), slug, path: articlePath, copy: articleCopy, revision }),
   z.object({ action: z.literal("open-article"), slug, path: articlePath }),
@@ -131,10 +132,11 @@ export async function POST(request: NextRequest) {
       case "draft-article": {
         if (limited("etchd:writer:" + signedIn, 6, 60_000)) throw new PodcastError("Try again in a minute.", 429);
         const episode = owned.feed.episodes.find(({ id }) => id === input.episodeId);
-        if (!episode?.summary) throw new PodcastError("Choose an episode with source notes.");
-        const copy = await writeArticle(owned.feed.title, [episode]);
-        const draft = await createArticleDraft(input.slug, signedIn, episode, copy);
-        return json({ ...draft, copy, notes: episode.summary });
+        if (!episode?.summary.trim()) throw new PodcastError("Choose an episode with source notes.");
+        const notes = await articleEvidence(episode);
+        const copy = await writeArticle(owned.feed.title, [{ title: episode.title, evidence: notes }], input.angle);
+        const draft = await createArticleDraft(input.slug, signedIn, episode, copy, notes);
+        return json({ ...draft, copy, notes });
       }
       case "open-article": {
         const [draft] = await (await db()).query("SELECT copy,notes,path,revision FROM etchd_articles WHERE slug=$1 AND path=$2 AND published IS NULL", [input.slug, input.path]);

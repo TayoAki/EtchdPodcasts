@@ -39,6 +39,10 @@ export type Booking = {
   total: number; fee: number; proof: string;
 };
 export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export function audioTime(seconds: number) {
+  const whole = Math.floor(seconds);
+  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+}
 export const placements = ["Pre-roll", "Mid-roll", "Post-roll", "Guest spot", "Bundle"] as const;
 export function isHlsAudio(episode: Pick<Episode, "audio" | "audioKind">) {
   return episode.audioKind === "hls" || /\.m3u8$/i.test(episode.audio.split(/[?#]/, 1)[0]);

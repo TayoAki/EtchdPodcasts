@@ -5,12 +5,8 @@ import { ArrowUp, ArrowUpRight, LoaderCircle, Play, Plus, Sparkles } from "lucid
 import { Status } from "./Access";
 import { api, problem } from "@/lib/podcasts/client";
 import type { ListeningEpisode } from "@/lib/podcasts/catalog";
+import { audioTime } from "@/lib/podcasts/types";
 import type { AudioClip, ChatMessage, PodcastReply } from "@/lib/podcasts/chat";
-
-export function audioTime(seconds: number) {
-  const whole = Math.floor(seconds);
-  return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
-}
 
 export function PodcastChat({ slug, title, prompts, play }: {
   slug: string; title: string; prompts: string[]; play: (episode: ListeningEpisode, clip?: AudioClip) => void;

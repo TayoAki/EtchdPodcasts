@@ -1,13 +1,17 @@
 import sample from "./adulting-sample.json";
 import articles from "./adulting-articles.json";
+import passages from "./adulting-passages.json";
 import { db, hasDatabase } from "./db";
 import { ownedShow, PodcastError } from "./store";
 import { ADULTING_DEMO_SLUG, isDemoSlug, type Episode } from "./types";
 import { articleSource, type ArticleCopy, type ArticleSource, type BlogArticle } from "./article-copy";
 
 const episodesById = new Map(sample.feed.episodes.map((episode) => [episode.id, episode]));
+const passagesById = new Map(Object.entries(passages));
 const sampleArticles: BlogArticle[] = articles.map(({ episodeIds, ...article }) => ({
-  ...article, published: "2026-11-30", sources: episodeIds.map((id) => articleSource(episodesById.get(id)!)),
+  ...article, published: "2026-11-30", sources: episodeIds.map((id) => ({
+    ...articleSource(episodesById.get(id)!), passage: passagesById.get(id),
+  })),
 }));
 
 export async function hasArticles(slug: string) {
@@ -33,7 +37,7 @@ export async function blogPaths() {
   return hasDatabase() ? samples.concat(await (await db()).query<{ slug: string; path: string }>("SELECT slug,path FROM etchd_articles WHERE published IS NOT NULL")) : samples;
 }
 
-export async function createArticleDraft(slug: string, owner: string, episode: Episode, copy: ArticleCopy) {
+export async function createArticleDraft(slug: string, owner: string, episode: Episode, copy: ArticleCopy, notes = episode.summary) {
   return (await db()).transaction(async (sql) => {
     const show = await ownedShow(slug, owner, sql, true);
     const currentEpisode = show.feed.episodes.find(({ id }) => id === episode.id);
@@ -41,7 +45,7 @@ export async function createArticleDraft(slug: string, owner: string, episode: E
     const stem = copy.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 64).replace(/^-|-$/g, "");
     const path = (stem || "episode") + "-" + episode.id;
     const inserted = await sql.query<{ path: string; revision: number }>(`INSERT INTO etchd_articles (slug,path,episode_id,copy,source,notes) VALUES ($1,$2,$3,$4,$5,$6)
-      ON CONFLICT DO NOTHING RETURNING path, revision`, [slug, path, episode.id, JSON.stringify(copy), JSON.stringify(articleSource(currentEpisode)), episode.summary]);
+      ON CONFLICT DO NOTHING RETURNING path, revision`, [slug, path, episode.id, JSON.stringify(copy), JSON.stringify(articleSource(currentEpisode)), notes]);
     if (!inserted.length) throw new PodcastError("An article for this episode already exists. Refresh the blog editor to open it.", 409);
     return inserted[0];
   });

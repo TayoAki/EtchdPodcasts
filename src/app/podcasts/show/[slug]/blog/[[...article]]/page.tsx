@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { Artwork } from "@/components/Artwork";
 import { readBlog } from "@/lib/podcasts/blog";
 import { blogOrigin } from "@/lib/podcasts/blog-origin";
-import { ADULTING_DEMO_SLUG, blogPath, dateLabel, isHlsAudio, publicPath } from "@/lib/podcasts/types";
+import { ADULTING_DEMO_SLUG, audioTime, blogPath, dateLabel, isHlsAudio, publicPath } from "@/lib/podcasts/types";
 import type { BlogArticle } from "@/lib/podcasts/article-copy";
 
 type Params = { params: Promise<{ slug: string; article?: string[] }> };
@@ -33,7 +33,11 @@ function SourceEpisodes({ post }: { post: BlogArticle }) {
   return <section className="blog-sources"><h2>Listen to the source {post.sources.length === 1 ? "episode" : "episodes"}</h2>
     {post.sources.map((episode) => <div key={episode.id}>
       <h3>{episode.title}</h3>
-      {episode.audio && !isHlsAudio(episode) && <audio controls preload="none" src={episode.audio} aria-label={"Play " + episode.title}/>}
+      {episode.audio && !isHlsAudio(episode) && <>
+        {episode.passage && <p>{audioTime(episode.passage.start)} · {episode.passage.label}</p>}
+        <audio controls preload="none" src={episode.passage ? episode.audio.split("#")[0] + "#t=" + episode.passage.start : episode.audio}
+          aria-label={"Play " + episode.title + (episode.passage ? " from " + audioTime(episode.passage.start) : "")}/>
+      </>}
       {episode.url && <a className="inline-link" href={episode.url}>Publisher’s episode <ArrowUpRight size={14}/></a>}
     </div>)}
   </section>;
@@ -69,7 +73,7 @@ export default async function BlogPage({ params }: Params) {
       {!!related.length && <nav className="blog-related" aria-label="Related articles"><h2>Read next</h2>{related.map(({entry}) => <Link key={entry.path} href={blogPath(slug, entry.path)}>{entry.title}</Link>)}</nav>}
     </article> : <>
       <header className="blog-masthead"><Artwork title="" src={blog.artwork}/><div><span className="section-kicker">Podcast blog</span><h1>{blog.title}</h1>
-        <p>{blog.articles.length} {blog.articles.length === 1 ? "article" : "articles"} drawn from the show’s episode notes.</p>
+        <p>{blog.articles.length} {blog.articles.length === 1 ? "article" : "articles"} drawn from {slug === ADULTING_DEMO_SLUG ? "the show’s recordings and episode notes" : "the show’s episodes"}.</p>
         {slug === ADULTING_DEMO_SLUG && <small>AI-assisted sample edition by EtchdPodcasts</small>}</div></header>
       {categories.length > 1 && <nav className="blog-editions" aria-label="Browse editions">{categories.map((category) => <a key={category} href={"#edition-" + category.toLowerCase()}>{category}</a>)}</nav>}
       {categories.map((category) => <section className="blog-edition" key={category} id={"edition-" + category.toLowerCase()}>

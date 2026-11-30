@@ -245,7 +245,7 @@ input[type="checkbox"] { accent-color: var(--violet); margin: 2px 0 0; }
 .episode-actions { margin-top: 7px; }
 .episode-actions .episode-play { padding: 5px 10px; min-height: 32px; font-size: 13px; }
 .episode-more { margin-top: 12px; }
-.show-page.with-player { padding-bottom: 156px; }
+body:has(.show-page.with-player) .legal-links { margin-bottom: calc(160px + env(safe-area-inset-bottom)); }
 .podcast-player { position: fixed; z-index: 10; inset: auto 0 0; padding: 12px 0; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -8px 30px #23154114; }
 .player-inner { display: grid; grid-template-columns: auto minmax(90px, 1fr) minmax(145px, 400px) auto auto; gap: 12px; align-items: center; }
 .notebook { max-width: 840px; }

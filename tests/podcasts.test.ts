@@ -18,7 +18,7 @@ import { directoryShow, discoverPodcasts } from "../src/lib/podcasts/directory";
 import { mergeEpisodes, parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
 import { downloadPublic } from "../src/lib/podcasts/public-http";
 import { searchEpisodes, searchQuotes } from "../src/lib/podcasts/search";
-import { openDates } from "../src/lib/podcasts/store";
+import { openDates, refreshFeed } from "../src/lib/podcasts/store";
 import { ADULTING_DEMO_SLUG, scheduledDates, type Feed, type Settings } from "../src/lib/podcasts/types";
 
 let directory: string;
@@ -68,6 +68,7 @@ test("only published owner drafts appear on the blog and in the sitemap, at a st
   const post = (await readBlog(ADULTING_DEMO_SLUG))!.articles[0];
   const copy = articleCopy.parse(post);
   const episode = { ...post.sources[0], published: "", summary: "Episode notes" };
+  await (await db()).query("UPDATE etchd_shows SET feed=$2 WHERE slug=$1", [slug, JSON.stringify({ ...feed, episodes: [episode] })]);
   await assert.rejects(createArticleDraft(slug, "another@example.org", episode, copy));
   const { path, revision } = await createArticleDraft(slug, owner, episode, copy);
   await assert.rejects(createArticleDraft(slug, owner, episode, copy));
@@ -157,6 +158,27 @@ test("archives distinct episodes even when a page is reused between feed snapsho
   const merged = mergeEpisodes([archived, ...fresh], corrected);
   assert.deepEqual(merged.map(({ title }) => title), ["First corrected", "Second"]);
   assert.deepEqual(merged[0].transcript, archived.transcript);
+});
+
+test("RSS title corrections keep an article associated with its episode and preserve its permalink", async () => {
+  const show = "article-refresh";
+  const url = "https://example.org/article-refresh.xml";
+  const rss = (title: string) => parseFeed(`<rss><channel><title>Publisher</title><item><title>${title}</title>
+    <link>/episode</link><description>Episode notes</description><enclosure url="/episode.mp3"/></item></channel></rss>`, url);
+  const original = rss("Speling");
+  const corrected = rss("Spelling");
+  const before = original.feed.episodes[0], after = corrected.feed.episodes[0];
+  assert.notEqual(before.id, after.id);
+  const sql = await db();
+  await sql.query("INSERT INTO etchd_shows(slug,rss_url,feed,feed_email,settings,owner_email) VALUES ($1,$2,$3,$4,$5,$4)",
+    [show, url, JSON.stringify(original.feed), owner, JSON.stringify({ ...settings, published: false })]);
+  const copy = articleCopy.parse((await readBlog(ADULTING_DEMO_SLUG))!.articles[0]);
+  const draft = await createArticleDraft(show, owner, before, copy);
+  await refreshFeed(show, owner, async () => ({ ...corrected, url }));
+  await assert.rejects(createArticleDraft(show, owner, before, copy), /episode changed/);
+  await assert.rejects(createArticleDraft(show, owner, after, copy), /already exists/);
+  assert.equal((await saveArticle(show, after.id, copy, true, draft.revision)).path, draft.path);
+  assert.equal((await readBlog(show))!.articles[0].sources[0].id, after.id);
 });
 
 test("discovers and parses standard SubRip transcripts with timestamps", () => {

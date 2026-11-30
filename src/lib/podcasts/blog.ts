@@ -39,7 +39,8 @@ export async function blogPaths() {
 
 export async function createArticleDraft(slug: string, owner: string, episode: Episode, copy: ArticleCopy) {
   return (await db()).transaction(async (sql) => {
-    await ownedShow(slug, owner, sql, true);
+    const show = await ownedShow(slug, owner, sql, true);
+    if (!show.feed.episodes.some(({ id }) => id === episode.id)) throw new PodcastError("The episode changed while writing. Refresh the blog editor.", 409);
     const stem = copy.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 64).replace(/^-|-$/g, "");
     const path = (stem || "episode") + "-" + episode.id;
     const inserted = await sql.query<{ path: string; revision: number }>(`INSERT INTO etchd_articles (slug,path,episode_id,copy,source,notes) VALUES ($1,$2,$3,$4,$5,$6)

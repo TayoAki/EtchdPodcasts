@@ -158,7 +158,7 @@ export function parseFeed(xml: string, feedUrl: string) {
   return { feed, ownerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) ? ownerEmail : "", rawDescription };
 }
 
-export function mergeEpisodes(previous: Episode[], fresh: Episode[]) {
+export function mergeEpisodes(previous: Episode[], fresh: Episode[], onIdChange?: (before: string, after: string) => void) {
   const old = new Map(previous.map((episode) => [episode.id, episode]));
   const freshIds = new Set(fresh.map((episode) => episode.id));
   const fallbackRecords = previous.filter((episode) => episode.url &&
@@ -169,7 +169,10 @@ export function mergeEpisodes(previous: Episode[], fresh: Episode[]) {
     const alias = [matchingAudio(episode), matchingMetadata(episode)]
       .find((candidate) => candidate && !freshIds.has(candidate.id) && old.has(candidate.id));
     const match = old.get(episode.id) ?? alias;
-    if (match) old.delete(match.id);
+    if (match) {
+      old.delete(match.id);
+      if (match.id !== episode.id) onIdChange?.(match.id, episode.id);
+    }
     return match?.transcript?.length && match.audio === episode.audio
       ? { ...episode, transcript: match.transcript, transcriptSource: match.transcriptSource }
       : episode;

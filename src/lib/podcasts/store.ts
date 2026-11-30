@@ -100,13 +100,21 @@ export async function importFeed(url: string) {
   throw new PodcastError("Could not create the preview. Try the RSS link again.", 409);
 }
 
-export async function refreshFeed(slug: string, email: string) {
+export async function refreshFeed(slug: string, email: string, readFeed = loadFeed) {
   const show = await ownedShow(slug, email);
-  const updated = await loadFeed(show.rss_url).catch((error: Error) => { throw new PodcastError(error.message, 422); });
+  const updated = await readFeed(show.rss_url).catch((error: Error) => { throw new PodcastError(error.message, 422); });
   const sql = await db();
   await sql.transaction(async (tx) => {
     const current = await ownedShow(slug, email, tx, true);
-    updated.feed.episodes = mergeEpisodes(current.feed.episodes, updated.feed.episodes);
+    const aliases = new Map<string, string>();
+    updated.feed.episodes = mergeEpisodes(current.feed.episodes, updated.feed.episodes, (before, after) => aliases.set(before, after));
+    if (aliases.size) {
+      // Keep the permalink and draft copy while moving the episode reference used by Studio.
+      await tx.query(`UPDATE etchd_articles AS a SET episode_id=alias.value, source=a.source || jsonb_build_object('id',alias.value)
+        FROM jsonb_each_text($2::jsonb) AS alias WHERE a.slug=$1 AND a.episode_id=alias.key
+        AND NOT EXISTS (SELECT 1 FROM etchd_articles b WHERE b.slug=a.slug AND b.episode_id=alias.value)`,
+      [slug, JSON.stringify(Object.fromEntries(aliases))]);
+    }
     await tx.query("UPDATE etchd_shows SET feed = $1, feed_email = $2 WHERE slug = $3", [JSON.stringify(updated.feed), updated.ownerEmail, slug]);
   });
 }

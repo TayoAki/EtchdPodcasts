@@ -181,6 +181,29 @@ test("RSS title corrections keep an article associated with its episode and pres
   assert.equal((await readBlog(show))!.articles[0].sources[0].id, after.id);
 });
 
+test("articles stay with their release when a feed reuses both the page and audio URL", async () => {
+  const show = "reused-release-url";
+  const url = "https://example.org/latest.xml";
+  const release = (title: string, date: string) => parseFeed(`<rss><channel><title>Daily</title><item>
+    <title>${title}</title><link>/latest</link><pubDate>${date}</pubDate>
+    <enclosure url="/latest.mp3"/></item></channel></rss>`, url);
+  const first = release("Monday markets", "2026-11-23");
+  const second = release("Tuesday tech", "2026-11-24");
+  const sql = await db();
+  await sql.query("INSERT INTO etchd_shows(slug,rss_url,feed,feed_email,settings,owner_email) VALUES ($1,$2,$3,$4,$5,$4)",
+    [show, url, JSON.stringify(first.feed), owner, JSON.stringify({ ...settings, published: false })]);
+  const copy = articleCopy.parse((await readBlog(ADULTING_DEMO_SLUG))!.articles[0]);
+  const original = first.feed.episodes[0];
+  const draft = await createArticleDraft(show, owner, original, copy);
+  await saveArticle(show, original.id, copy, true, draft.revision);
+  await refreshFeed(show, owner, async () => ({ ...second, url }));
+  const [citation] = (await readBlog(show))!.articles[0].sources;
+  assert.equal(citation.id, original.id);
+  assert.equal(citation.title, original.title);
+  const next = await createArticleDraft(show, owner, second.feed.episodes[0], copy);
+  assert.notEqual(next.path, draft.path);
+});
+
 test("discovers and parses standard SubRip transcripts with timestamps", () => {
   const url = "https://publisher.example.org/";
   const { feed } = parseFeed(`<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>

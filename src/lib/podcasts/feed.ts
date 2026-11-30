@@ -167,7 +167,8 @@ export function mergeEpisodes(previous: Episode[], fresh: Episode[], onIdChange?
   const matchingMetadata = episodeMatcher(episodeKey, fallbackRecords, fresh);
   const updated = fresh.map((episode) => {
     const alias = [matchingAudio(episode), matchingMetadata(episode)]
-      .find((candidate) => candidate && !freshIds.has(candidate.id) && old.has(candidate.id));
+      .find((candidate) => candidate && !freshIds.has(candidate.id) && old.has(candidate.id)
+        && (candidate.title === episode.title || candidate.published === episode.published));
     const match = old.get(episode.id) ?? alias;
     if (match) {
       old.delete(match.id);

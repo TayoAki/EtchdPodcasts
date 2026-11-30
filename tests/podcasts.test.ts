@@ -189,7 +189,7 @@ test("graphs RSS person credits and explicit guest notes across episode pages", 
     <title>Publisher</title>
     <podcast:person>Alex Miller</podcast:person>
     <item><title>Newest episode</title><guid>first</guid><link>/first</link>
-      <description><![CDATA[<p>Guest: Jordan Lee</p><p>Thanks to Taylor for listening.</p>]]></description>
+      <description><![CDATA[<p>Guest: Jordan Lee</p><p>Guest: Jackie Fox</p><p>Thanks to Taylor for listening.</p>]]></description>
       <podcast:person role="guest" href="/people/jordan">Jordan Lee</podcast:person>
     </item>
     <item><title>Earlier episode</title><guid>second</guid><link>/second</link>
@@ -202,6 +202,7 @@ test("graphs RSS person credits and explicit guest notes across episode pages", 
   const credit = first.edges.find((edge) => edge.role === "guest")!;
   assert.deepEqual(credit.evidence, { source: "RSS person", method: "publisher", text: "Jordan Lee", url: "https://publisher.example.org/first" });
   assert.equal(first.nodes.find((node) => node.id === credit.target)?.url, "https://publisher.example.org/people/jordan");
+  assert.deepEqual(first.edges.filter(({ role }) => role === "guest").map(({ evidence }) => evidence.text), ["Jordan Lee", "Guest: Jackie Fox"]);
   assert(next.edges.some(({ target, role, evidence }) => target === credit.target && role === "guest" &&
     evidence.source === "Show notes" && evidence.text === "Guest: JORDAN LEE" && evidence.url === "https://publisher.example.org/second"));
   assert(first.edges.some(({ type, source, role, evidence }) =>

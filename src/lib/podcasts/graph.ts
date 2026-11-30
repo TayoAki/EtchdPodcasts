@@ -1,4 +1,4 @@
-import type { Episode, Feed, PersonCredit } from "./types";
+import { personNameKey, type Episode, type Feed, type PersonCredit } from "./types";
 
 export type NodeKind = "podcast" | "episode" | "category" | "topic" | "person" | "season";
 export type GraphNode = {
@@ -44,7 +44,7 @@ export function podcastGraph(show: Pick<Feed, "title" | "website" | "episodes" |
   const defaults = (show.people ?? []).filter(({ source }) => source === "RSS person");
   const seasonNames = new Map(show.episodes.flatMap(({ season }) => season?.label ? [[season.number, season.label]] as const : []));
   function addCredit(sourceId: string, person: PersonCredit, sourceUrl: string, inherited = false) {
-    const nameKey = person.name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    const nameKey = personNameKey(person.name);
     const id = prefix + ":person:" + nameKey;
     const existing = nodes.get(id);
     nodes.set(id, { id, kind: "person", label: existing?.label ?? person.name, url: existing?.url || person.url });

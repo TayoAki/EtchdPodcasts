@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { downloadPublic, webUrl } from "./public-http";
-import { isHlsAudio, type Episode, type EpisodeSeason, type Feed, type PersonCredit, type Segment } from "./types";
+import { isHlsAudio, personNameKey, type Episode, type EpisodeSeason, type Feed, type PersonCredit, type Segment } from "./types";
 
 type Element = Record<string, unknown>;
 const obj = (value: unknown): Element => value && typeof value === "object" && !Array.isArray(value) ? value as Element : {};
@@ -111,7 +111,8 @@ export function parseFeed(xml: string, feedUrl: string) {
     });
     const description = first(item.description, item["content:encoded"], item["itunes:summary"]);
     const itemPeople = personCredits(item["podcast:person"], feedUrl);
-    const credits = itemPeople.length ? itemPeople : guestNotes(description);
+    const credited = new Set(itemPeople.map(({ name }) => personNameKey(name)));
+    const credits = [...itemPeople, ...guestNotes(description).filter(({ name }) => !credited.has(personNameKey(name)))];
     const season = episodeSeason(item);
     const episode: Episode = {
       id: "", title, summary: plainText(description, 6000),

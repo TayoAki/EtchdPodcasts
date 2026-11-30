@@ -3,6 +3,9 @@ export type PersonCredit = {
   name: string; role: string; url?: string;
   source: "RSS person" | "Show notes"; text: string; evidenceUrl?: string;
 };
+export function personNameKey(name: string) {
+  return name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+}
 export type EpisodeSeason = { number: number; label?: string; source: "RSS season" | "Episode title"; text: string };
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;

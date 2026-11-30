@@ -47,8 +47,15 @@ export function PodcastGraph({ graph, slug, play }: {
   const focusHeading = useCallback((element: HTMLHeadingElement | null) => {
     if (!element || !moveFocus.current) return;
     moveFocus.current = false;
-    const bounds = element.getBoundingClientRect();
-    element.focus({ preventScroll: bounds.top >= 0 && bounds.bottom <= window.innerHeight });
+    element.focus({ preventScroll: true });
+    // The heading may still be in its old slot. Reveal its destination at the map center.
+    const map = element.closest(".graph-network")!;
+    const bounds = map.getBoundingClientRect();
+    const center = bounds.top + bounds.height / 2;
+    const halfHeight = element.closest(".graph-focus")!.getBoundingClientRect().height / 2;
+    if (center - halfHeight < 0 || center + halfHeight > window.innerHeight) {
+      map.scrollIntoView({ block: "center", inline: "nearest" });
+    }
   }, []);
 
   useEffect(() => {

@@ -68,6 +68,18 @@ test("keeps episodes with distinct enclosures when they share a page and omit GU
   assert.deepEqual(feed.episodes.map(({ audio }) => audio), [url + "first.mp3", url + "second.mp3"]);
 });
 
+test("discovers and parses standard SubRip transcripts with timestamps", () => {
+  const url = "https://publisher.example.org/";
+  const { feed } = parseFeed(`<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>
+    <title>Captions</title><item><title>Episode</title>
+    <podcast:transcript url="/captions.srt" type="application/x-subrip" />
+    </item></channel></rss>`, url);
+  const [episode] = feed.episodes;
+  assert.equal(episode.transcriptUrl, url + "captions.srt");
+  assert.deepEqual(parseTranscript("1\n00:00:03,500 --> 00:00:04,000\nHello podcast!\n", episode.transcriptKind!),
+    [{ start: 3.5, text: "Hello podcast!" }]);
+});
+
 test("matches real source quotes and episode metadata", async () => {
   const show = demoShow();
   assert.equal(searchEpisodes(show, "momentum", 1)[0].title, "What founders get wrong about momentum");

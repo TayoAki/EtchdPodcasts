@@ -10,6 +10,7 @@ const string = (value: unknown): string => typeof value === "string" ? value : t
 const first = (...values: unknown[]) => values.map(string).find(Boolean) ?? "";
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, processEntities: true });
 export const episodeId = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 24);
+const timedTranscript = /vtt|srt|subrip/i;
 
 export function plainText(value: string, limit: number) {
   return value.replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/gi, " ")
@@ -44,7 +45,10 @@ export function parseFeed(xml: string, feedUrl: string) {
     const id = episodeId(first(item.guid, audio, url, title + string(item.pubDate)));
     const date = new Date(string(item.pubDate));
     const captions = list(item["podcast:transcript"]).map(obj);
-    const textCaption = captions.find((caption) => /vtt|srt|plain|json/i.test(string(caption["@_type"])));
+    const textCaption = captions.find((caption) => {
+      const kind = string(caption["@_type"]);
+      return timedTranscript.test(kind) || /plain|json/i.test(kind);
+    });
     episodes.set(id, {
       id, title, summary: plainText(first(item.description, item["content:encoded"], item["itunes:summary"]), 6000),
       published: Number.isFinite(+date) ? date.toISOString().slice(0, 10) : "",
@@ -85,7 +89,7 @@ export function parseTranscript(body: string, kind: string): Segment[] {
       });
     } catch { return []; }
   }
-  if (/vtt|srt/i.test(kind)) {
+  if (timedTranscript.test(kind)) {
     return body.split(/\r?\n\s*\r?\n/).slice(0, 12000).flatMap((cue): Segment[] => {
       const lines = cue.split(/\r?\n/);
       const stamp = lines.findIndex((line) => line.includes(" --> "));

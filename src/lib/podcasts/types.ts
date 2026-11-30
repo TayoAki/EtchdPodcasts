@@ -1,13 +1,19 @@
 export type Segment = { text: string; start?: number; end?: number };
+export type PersonCredit = {
+  name: string; role: string; url?: string;
+  source: "RSS person" | "Show notes"; text: string;
+};
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;
   audio: string; transcriptUrl?: string; transcriptKind?: string;
   transcript?: Segment[]; transcriptSource?: "publisher" | "audio";
+  people?: PersonCredit[];
 };
 export type Feed = {
   title: string; description: string; artwork: string; website: string;
   apple: string; spotify: string; days: number[]; episodes: Episode[];
   categories?: string[];
+  people?: PersonCredit[];
 };
 export type Package = {
   id: string; title: string; description: string; placement: "Pre-roll" | "Mid-roll" | "Post-roll" | "Guest spot" | "Bundle";

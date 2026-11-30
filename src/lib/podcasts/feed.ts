@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { downloadPublic, webUrl } from "./public-http";
-import type { Episode, Feed, Segment } from "./types";
+import type { Episode, Feed, PersonCredit, Segment } from "./types";
 
 type Element = Record<string, unknown>;
 const obj = (value: unknown): Element => value && typeof value === "object" && !Array.isArray(value) ? value as Element : {};
@@ -42,6 +42,29 @@ const platform = (html: string, domain: string, pattern: RegExp) => {
   }) ?? "";
 };
 
+function personCredits(value: unknown, feedUrl: string): PersonCredit[] {
+  return list(value).slice(0, 16).flatMap((entry) => {
+    const name = plainText(string(entry), 128);
+    if (!name) return [];
+    const role = plainText(string(obj(entry)["@_role"]), 64).toLowerCase() || "host";
+    const url = webUrl(string(obj(entry)["@_href"]), feedUrl);
+    return [{ name, role, url, source: "RSS person", text: name }];
+  });
+}
+
+function guestNotes(description: string): PersonCredit[] {
+  const lines = description.split(/<\/p>|<\/li>|<br\s*\/?>|\r?\n/i)
+    .map((line) => plainText(line, 200)).filter(Boolean);
+  return lines.flatMap((line, index) => {
+    const labeled = /^guests?\s*:\s*(.+)$/i.exec(line);
+    const afterHeader = /^guest speaker information below\s*:?$/i.test(lines[index - 1] ?? "");
+    const credit = labeled?.[1] || (afterHeader ? /^(.+?)\s+(?:-\s+)?@[\w.]+/.exec(line)?.[1] : "");
+    const name = credit?.replace(/\s+@[\w.]+.*$/, "").trim();
+    return name && /^[\p{L}\p{M}][\p{L}\p{M} .'’\-]{0,78}$/u.test(name)
+      ? [{ name, role: "guest", source: "Show notes", text: line } satisfies PersonCredit] : [];
+  }).slice(0, 16);
+}
+
 export function parseFeed(xml: string, feedUrl: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error("This URL did not return a valid podcast RSS feed.");
   const parsed = obj(parser.parse(xml));
@@ -57,6 +80,7 @@ export function parseFeed(xml: string, feedUrl: string) {
       .map((entry) => plainText(string(entry["@_text"]), 100));
   });
   const categories = [...new Set([...publisherCategories, ...list(channel.category).map((entry) => plainText(string(entry), 100))].filter(Boolean))].slice(0, 12);
+  const people = personCredits(channel["podcast:person"], feedUrl);
   const episodes = new Map<string, Episode>();
   for (const raw of list(channel.item).slice(0, 1000)) {
     const item = obj(raw);
@@ -71,11 +95,15 @@ export function parseFeed(xml: string, feedUrl: string) {
       const kind = string(caption["@_type"]);
       return timedTranscript.test(kind) || /plain|json/i.test(kind);
     });
+    const description = first(item.description, item["content:encoded"], item["itunes:summary"]);
+    const itemPeople = personCredits(item["podcast:person"], feedUrl);
+    const credits = itemPeople.length ? itemPeople : guestNotes(description);
     const episode: Episode = {
-      id: "", title, summary: plainText(first(item.description, item["content:encoded"], item["itunes:summary"]), 6000),
+      id: "", title, summary: plainText(description, 6000),
       published: Number.isFinite(+date) ? date.toISOString().slice(0, 10) : "",
       url, audio, transcriptUrl: webUrl(string(textCaption?.["@_url"]), feedUrl),
       transcriptKind: string(textCaption?.["@_type"]),
+      ...(credits.length ? { people: credits } : {}),
     };
     const id = guid ? episodeId(guid) : url ? "rss-" + episodeId(episodeVariant(episode)) : episodeId(title + string(item.pubDate));
     episodes.set(id, { ...episode, id });
@@ -91,6 +119,7 @@ export function parseFeed(xml: string, feedUrl: string) {
     spotify: platform(linkSources, "open.spotify.com", /^\/show\//),
     days: days.slice(0, 1).length ? days.slice(0, 1) : [4], episodes: all,
     ...(categories.length ? { categories } : {}),
+    ...(people.length ? { people } : {}),
   };
   const ownerEmail = first(obj(channel["itunes:owner"])["itunes:email"]).trim().toLowerCase();
   return { feed, ownerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) ? ownerEmail : "", rawDescription };

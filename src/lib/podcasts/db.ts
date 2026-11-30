@@ -59,6 +59,9 @@ function pgQuery(client: Pool | PoolClient): Sql {
 async function open(): Promise<Database> {
   if (process.env.ETCHD_DATABASE_URL) {
     const pool = new Pool({ connectionString: process.env.ETCHD_DATABASE_URL, max: 5 });
+    pool.on("error", (error) => {
+      console.error("Etchd PostgreSQL idle connection failed", error.name);
+    });
     try {
       const client = await pool.connect();
       try {

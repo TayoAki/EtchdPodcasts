@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Network, Play, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Network, Play, Plug, Sparkles, X } from "lucide-react";
 import { Artwork } from "./Artwork";
 import { Status } from "./Access";
 import { McpConnector } from "./McpConnector";
@@ -10,7 +10,7 @@ import { EpisodeLibrary } from "./EpisodeLibrary";
 import { PodcastGraph } from "./PodcastGraph";
 import { PodcastChat, audioTime } from "./PodcastChat";
 import { api, problem } from "@/lib/podcasts/client";
-import { dateLabel, estimatedProcessing, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
+import { DEMO_SLUG, dateLabel, estimatedProcessing, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
 import type { EpisodePage, ListeningEpisode } from "@/lib/podcasts/catalog";
 import type { PodcastGraph as Graph } from "@/lib/podcasts/graph";
 import type { AudioClip } from "@/lib/podcasts/chat";
@@ -177,6 +177,10 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
 
   const subtotal = (selected?.price ?? 0) * dates.length;
   const processing = show.passProcessing ? estimatedProcessing(subtotal) : 0;
+  const prompts = show.slug === DEMO_SLUG
+    ? ["How can I make a creative habit stick?", "What did the show say about momentum?"]
+    : graph.nodes.filter(({ kind }) => kind === "topic").slice(0, 3)
+      .map(({ label }) => "What has the show said about " + label.toLowerCase() + "?");
   return <main className={"show-page" + (playback ? " with-player" : "")}>
     <div className="site-width">
       <div className="store-breadcrumb"><Link href="/"><ArrowLeft size={15}/> EtchdPodcasts</Link>{show.demo && <span>Demo storefront</span>}</div>
@@ -257,11 +261,14 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
       {mode === "episodes" && <EpisodeLibrary slug={show.slug} initial={episodes} playingId={playback?.episode.id} play={playEpisode}/>}
       {mode === "graph" && <PodcastGraph graph={graph} episodes={episodes.episodes} play={playEpisode}/>}
       <div hidden={mode !== "ai"}>
-        <PodcastChat slug={show.slug} title={show.title} play={playEpisode}/>
-        <section className="panel mcp-panel chat-mcp">
-          <div className="panel-heading"><h2>Connect to your AI assistant</h2><p>Use this read-only MCP server to search episodes and quotes or explore the topic graph.</p></div>
-          <McpConnector path={mcpShowPath(show.slug)}/>
-        </section>
+        <PodcastChat slug={show.slug} title={show.title} prompts={prompts} play={playEpisode}/>
+        <details className="chat-mcp">
+          <summary><Plug size={14} aria-hidden="true"/> Connect to your AI assistant <ChevronDown size={14} aria-hidden="true"/></summary>
+          <div className="chat-mcp-content">
+            <p>Add this read-only MCP endpoint to search episodes and quotes or explore the topic graph in your AI assistant.</p>
+            <McpConnector path={mcpShowPath(show.slug)}/>
+          </div>
+        </details>
       </div>
       <footer className="show-footer"><Link href="/">EtchdPodcasts</Link><Link href={publicPath(show.slug)}>{show.title}</Link></footer>
     </div>

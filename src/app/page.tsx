@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, Check, CircleDollarSign, Mic, Rss, Search, Sparkles } from "lucide-react";
 import { Artwork } from "@/components/Artwork";
 import { Brand, Header } from "@/components/Brand";
+import { demoShow } from "@/lib/podcasts/demo";
+import { ADULTING_DEMO_SLUG, publicPath } from "@/lib/podcasts/types";
 
 const features = [
   { Icon: Rss, title: "Paste your RSS feed", description: "Your artwork, show notes, and recent episodes populate a page you can share right away." },
@@ -14,6 +16,8 @@ const plans = [
 ];
 const bars = [9, 13, 19, 12, 26, 32, 19, 34, 49, 28, 19, 37, 54, 35, 13, 28, 42, 20, 13, 27, 15, 8];
 export default function Home() {
+  const sample = demoShow(ADULTING_DEMO_SLUG);
+  const samplePath = publicPath(sample.slug);
   return <>
     <Header />
     <main>
@@ -25,27 +29,27 @@ export default function Home() {
             <p>Give sponsors a place to book and pay, and give AI assistants a way to find your best episodes. It all starts with your RSS feed.</p>
             <div className="hero-actions">
               <Link href="/podcasts/start" className="button primary large">Create my podcast page <ArrowUpRight size={19}/></Link>
-              <Link href="/@the-good-signal" className="button ghost large">See an example <ArrowRight size={17}/></Link>
+              <Link href={samplePath} className="button ghost large">See an example <ArrowRight size={17}/></Link>
             </div>
             <div className="hero-note"><Check size={15}/> Free to start <span/> No credit card required</div>
           </div>
           <div className="hero-visual">
             <div className="wave" aria-hidden="true">{[...bars, ...bars].map((size,index) => <i key={index} style={{ height: size * 3.25 }} />)}</div>
-            <Link href="/@the-good-signal" className="example-card" aria-label="Explore The Good Signal example storefront">
-              <div className="example-address"><span><i/><i/><i/></span><span>etchdpodcasts.com/@the-good-signal</span><ArrowUpRight size={13}/></div>
+            <Link href={samplePath} className="example-card" aria-label={`Explore the ${sample.title} example storefront`}>
+              <div className="example-address"><span><i/><i/><i/></span><span>{samplePath}</span><ArrowUpRight size={13}/></div>
               <div className="example-intro">
-                <Artwork src="/podcast-art/good-signal.webp" title="" />
-                <div><span className="example-label">PODCAST STOREFRONT</span><h2>The Good Signal</h2><p>Conversations on good work.</p></div>
+                <Artwork src={sample.artwork} title="" />
+                <div><span className="example-label">DEMO STOREFRONT</span><h2>{sample.title}</h2><p>Hosted by Jadah Quick.</p></div>
               </div>
-              <div className="example-data"><span><span className="live-dot"/> Accepting sponsors</span><span>8.4K downloads / ep</span></div>
+              <div className="example-data"><span><span className="live-dot"/> Sample sponsor packages</span><span>Publisher RSS episodes</span></div>
               <div className="example-offers"><div className="example-offer-title">Sponsor an episode</div>
                 <div className="example-offer"><span className="mini-icon plum"><Mic size={17}/></span><span><strong>Host-read mid-roll</strong><small>60 seconds · Mid-roll</small></span><strong>$250</strong></div>
                 <div className="example-offer"><span className="mini-icon lilac"><AudioLines size={17}/></span><span><strong>Pre-roll mention</strong><small>30 seconds · Pre-roll</small></span><strong>$125</strong></div>
               </div>
               <div className="example-bottom">View storefront <ArrowUpRight size={14}/></div>
             </Link>
-            <div className="float-card float-book" aria-hidden="true"><span className="mini-icon mint"><Check size={19}/></span><span><strong>Sponsorship booked</strong><small>Mid-roll · $250 paid</small></span></div>
-            <div className="float-card float-ai" aria-hidden="true"><span className="mini-icon plum"><Sparkles size={17}/></span><span><strong>AI-ready episode library</strong><small>Search episodes and quotes</small></span></div>
+            <div className="float-card float-book" aria-hidden="true"><span className="mini-icon mint"><Check size={19}/></span><span><strong>Demo booking complete</strong><small>No payment collected</small></span></div>
+            <div className="float-card float-ai" aria-hidden="true"><span className="mini-icon plum"><Sparkles size={17}/></span><span><strong>AI-ready episode library</strong><small>Search episodes and show notes</small></span></div>
           </div>
         </div>
       </section>

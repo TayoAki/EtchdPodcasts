@@ -6,7 +6,7 @@ import { enqueueMail } from "./mail";
 import { account, inventory, lookupShow, openDates, ownedShow, PodcastError } from "./store";
 import { stripeClient, stripeId } from "./stripe";
 import { demoShow } from "./demo";
-import { DEMO_SLUG, estimatedProcessing, money, publicPath, type Booking } from "./types";
+import { estimatedProcessing, isDemoSlug, money, publicPath, type Booking } from "./types";
 
 export type Brief = { brand: string; email: string; script: string; cta: string; notes: string };
 type Row = Brief & {
@@ -46,16 +46,16 @@ export async function reserveBooking(slug: string, packageId: string, dates: str
   });
 }
 
-function checkDemo(packageId: string, dates: string[]) {
-  const open = demoShow().dates[packageId];
+function checkDemo(slug: string, packageId: string, dates: string[]) {
+  const open = demoShow(slug).dates[packageId];
   if (!open || !dates.length || new Set(dates).size !== dates.length || dates.some((date) => !open.includes(date))) {
     throw new PodcastError("Choose an available date from the demo calendar.", 409);
   }
 }
 
 export async function holdDates(slug: string, packageId: string, dates: string[]) {
-  if (slug === DEMO_SLUG) {
-    checkDemo(packageId, dates);
+  if (isDemoSlug(slug)) {
+    checkDemo(slug, packageId, dates);
     return { id: "", expires: Date.now() + 600_000 };
   }
   stripeClient();
@@ -89,8 +89,8 @@ export async function attachBrief(slug: string, id: string, brief: Brief) {
 }
 
 export async function startCheckout(request: Request, slug: string, holdId: string | undefined, packageId: string, dates: string[], brief: Brief) {
-  if (slug === DEMO_SLUG) {
-    checkDemo(packageId, dates);
+  if (isDemoSlug(slug)) {
+    checkDemo(slug, packageId, dates);
     return { demo: true };
   }
   if (!holdId) throw new PodcastError("Reserve your dates before continuing to Checkout.", 409);

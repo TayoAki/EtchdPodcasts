@@ -11,16 +11,11 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The **See an example** button leads to The Good Signal, a fictional storefront with an interactive booking demo and a real MCP endpoint backed by sample quotes. Demo bookings collect no payment and store no brief. Local RSS previews persist in `.data/` using PGlite.
+Open http://localhost:3000. **See an example** opens Adulting Is Ghetto with a 30-episode snapshot from [Jadah Quick’s podcast RSS feed](https://anchor.fm/s/a9237eb4/podcast/rss). Its packages and dates are for demonstration. The original feed can be imported separately and claimed by its owner. The Good Signal is a fictional sample with searchable quotes. Demo bookings collect no payment and store no brief. Local RSS previews persist in `.data/` using PGlite.
 
-To try sign-in without email delivery, set `ETCHD_LOCAL_MAIL=1` in `.env.local`. The resulting page shows the sign-in link directly. Use this setting only for local development or a private preview. It is disabled when a live Stripe key or PostgreSQL URL is configured.
+To try sign-in without email delivery, set `ETCHD_LOCAL_MAIL=1` in `.env.local`. The resulting page shows the sign-in link directly. Use this setting only for local development or a private preview. It is disabled when any Stripe key or PostgreSQL URL is configured.
 
-```sh
-npm run typecheck
-npm run lint
-npm test
-npm run build
-```
+Run `npm ci && npm run verify` on Node 22 to run the same typecheck, lint, tests and production build used by GitHub Actions. The command also works on a self-hosted machine or an external CI provider. An automated PR check requires a connected runner or CI integration.
 
 ## Deploy
 
@@ -37,7 +32,21 @@ npm run build
 5. Optionally supply `DEEPGRAM_API_KEY`. Pro creators can transcribe audio enclosures up to 95 MB individually from Studio. The original publisher continues to host the audio. Use **Sync RSS** to import new episodes.
 6. To enable the operator importer, set `ETCHD_ADMIN_EMAILS`, `PODCAST_INDEX_KEY`, and `PODCAST_INDEX_SECRET`. Operators can search Podcast Index, create individual previews, and send a claim email to a feed's listed owner after reviewing the result.
 
+## Exercise Stripe in a sandbox
+
+Use a separate database and a Stripe test secret key with Connect enabled. Set `ETCHD_PUBLIC_URL` to the origin where you open the app. Configure sign-in email for the test host, then claim an RSS feed you control, onboard an Express test account, and publish a package.
+
+Use Stripe CLI to forward the test events to local routes, or create the same two webhook destinations in Stripe Workbench for a deployed sandbox.
+
+```sh
+stripe listen --forward-to localhost:3000/api/podcasts/stripe/billing --forward-connect-to localhost:3000/api/podcasts/stripe/connect
+```
+
+For CLI forwarding, use the signing secret it prints for both local webhook variables. Reserve a date, submit a brief, and complete Checkout with a [Stripe test card](https://docs.stripe.com/testing). Check that the booking is paid in Studio and the date disappears from availability. The public sample storefronts use an in-app demonstration, so run the Stripe test against your claimed test storefront.
+
 ## Connect an AI assistant
+
+Open **MCP directory** at `/podcasts/directory` to find sample storefronts and claimed shows whose owners have published them. Connect to `/api/podcasts/mcp` to use `discover_podcasts`, `search_episodes` for a listed show, and `get_sponsorship_slots` for public package prices and dates. Set `ETCHD_PUBLIC_URL` on deployed instances so these tools return canonical connector and storefront URLs.
 
 Use the MCP URL on the storefront’s **AI search** tab. An example endpoint is `http://localhost:3000/api/podcasts/mcp/the-good-signal`. Claude, ChatGPT, and other MCP clients need to be able to reach the deployment URL and allow custom remote MCP connectors.
 

@@ -2,11 +2,12 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, Check, ChevronLeft, ChevronRight, Copy, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Search, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Search, Sparkles } from "lucide-react";
 import { Artwork } from "./Artwork";
 import { Status } from "./Access";
+import { McpConnector } from "./McpConnector";
 import { api, problem } from "@/lib/podcasts/client";
-import { dateLabel, estimatedProcessing, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
+import { dateLabel, estimatedProcessing, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
 
 type Mode = "sponsor" | "episodes" | "ai";
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -150,6 +151,8 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
           <div className="show-links">
             {show.apple && <a href={show.apple} rel="noreferrer" target="_blank">Apple Podcasts <ArrowUpRight size={13}/></a>}
             {show.spotify && <a href={show.spotify} rel="noreferrer" target="_blank">Spotify <ArrowUpRight size={13}/></a>}
+            {show.youtube && <a href={show.youtube} rel="noreferrer" target="_blank">YouTube <ArrowUpRight size={13}/></a>}
+            {show.sampleRss && <a href={show.sampleRss} rel="noreferrer" target="_blank">Source RSS <ArrowUpRight size={13}/></a>}
             {show.website && <a href={show.website} rel="noreferrer" target="_blank">Website <ArrowUpRight size={13}/></a>}
           </div>
         </div>
@@ -169,7 +172,7 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
           } error={["expired", "missing", "refunded"].includes(outcome)}/>}
           {show.packages.length ? <>
             <div className="panel">
-              <div className="panel-heading"><h2>Sponsor an episode</h2><p>Choose the format you want to book.</p></div>
+            <div className="panel-heading"><h2>Sponsor an episode</h2><p>{show.demo ? "Try a sample package. Demo bookings collect no payment." : "Choose the format you want to book."}</p></div>
               <div className="offer-list">{show.packages.map((item) => <button className={`offer ${selected?.id === item.id ? "chosen" : ""}`} key={item.id}
                 type="button" aria-pressed={selected?.id === item.id} disabled={busy || reserving || !!hold} onClick={() => { setSelected(item); setDates([]); setError(""); }}>
                 <span className="mini-icon plum"><Mic size={20}/></span><span><strong>{item.title}</strong><small>{item.placement} · {item.seconds} sec</small><span className="offer-description">{item.description}</span></span>
@@ -225,17 +228,11 @@ export function Storefront({ initial, checkout, booking }: { initial: PublicShow
 }
 
 function McpPanel({ show }: { show: PublicShow }) {
-  const path = "/api/podcasts/mcp/" + show.slug;
-  const [copied, setCopied] = useState(false);
+  const path = mcpShowPath(show.slug);
   const [error, setError] = useState("");
   const [query, setQuery] = useState(show.demo ? "building in public" : "");
   const [pending, setPending] = useState(false);
   const [quotes, setQuotes] = useState<{ text: string; timestamp_seconds: number | null; source: string; episode: { title: string; url: string } }[] | null>(null);
-  const [address, setAddress] = useState("");
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setAddress(window.location.origin + path));
-    return () => cancelAnimationFrame(frame);
-  }, [path]);
 
   async function search(event: FormEvent) {
     event.preventDefault(); setPending(true); setError(""); setQuotes(null);
@@ -254,10 +251,10 @@ function McpPanel({ show }: { show: PublicShow }) {
   return <section className="panel mcp-panel">
     <span className="feature-icon"><Sparkles size={23}/></span>
     <div className="panel-heading"><h2>Connect the episode library</h2><p>Add this read-only MCP server as a custom connector in a supported version of Claude or ChatGPT. It searches the episode catalog and quotes from available transcripts.</p></div>
-    <div className="connector"><input readOnly aria-label="MCP endpoint" value={address || path}/><button className="button primary" type="button" onClick={async () => {
-      try { await navigator.clipboard.writeText(window.location.origin + path); setCopied(true); } catch { setError("Select and copy the endpoint above."); }
-    }}>{copied ? <Check size={16}/> : <Copy size={16}/>} {copied ? "Copied" : "Copy URL"}</button></div>
-    <form className="quote-search" onSubmit={search}><label>Try a quote search<div className="connector"><input aria-label="Quote query" value={query} onChange={(event) => setQuery(event.target.value)} required maxLength={300} placeholder="A topic or phrase"/><button className="button outline" disabled={pending}>{pending ? <LoaderCircle size={16} className="spin"/> : <Search size={16}/>} Search</button></div></label></form>
+    <McpConnector path={path} />
+    {show.sampleRss && !show.episodes.some((episode) => episode.transcript?.length)
+      ? <p className="muted">This feed publishes show notes and audio. Try <Link className="inline-link" href="/@the-good-signal">The Good Signal</Link> for a sample with searchable quotes.</p>
+      : <form className="quote-search" onSubmit={search}><label>Try a quote search<div className="connector"><input aria-label="Quote query" value={query} onChange={(event) => setQuery(event.target.value)} required maxLength={300} placeholder="A topic or phrase"/><button className="button outline" disabled={pending}>{pending ? <LoaderCircle size={16} className="spin"/> : <Search size={16}/>} Search</button></div></label></form>}
     <Status text={error} error/>
     {quotes && <div className="quotes">{quotes.length ? quotes.map((quote, index) => <figure key={index}><blockquote>“{quote.text}”</blockquote><figcaption>
       {quote.episode.url ? <a href={quote.episode.url} target="_blank" rel="noreferrer">{quote.episode.title}</a> : quote.episode.title}

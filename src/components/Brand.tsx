@@ -11,7 +11,7 @@ export function Header() {
   return <header className="site-header"><div className="site-width header-inner">
     <Brand />
     <nav className="header-nav" aria-label="Primary">
-      <Link href="/#how-it-works">How it works</Link><Link href="/#pricing">Pricing</Link><Link href="/@the-good-signal">Example</Link>
+      <Link href="/#how-it-works">How it works</Link><Link href="/#pricing">Pricing</Link><Link href="/podcasts/directory" className="directory-nav">MCP directory</Link>
     </nav>
     <div className="header-actions"><Link href="/podcasts/studio" className="sign-link">Sign in</Link>
       <Link href="/podcasts/start" className="button primary small">Get started <ArrowUpRight size={15} /></Link></div>

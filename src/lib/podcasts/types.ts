@@ -19,6 +19,7 @@ export type Settings = {
 export type PublicShow = Feed & {
   slug: string; claimed: boolean; bookable: boolean; demo?: boolean; audience: string;
   packages: Package[]; dates: Record<string, string[]>; episodes: Episode[]; passProcessing?: boolean;
+  sampleRss?: string; youtube?: string;
 };
 export type Booking = {
   id: string; slug: string; packageTitle: string; dates: string[]; status: string;
@@ -43,5 +44,14 @@ export function scheduledDates(days: number[], blackout: string[], now = new Dat
 export function publicPath(slug: string) {
   return "/@" + slug;
 }
+export const mcpDirectoryPath = "/api/podcasts/mcp";
+export function mcpShowPath(slug: string) {
+  return mcpDirectoryPath + "/" + slug;
+}
 export const DEMO_SLUG = "the-good-signal";
+export const ADULTING_DEMO_SLUG = "adulting-is-ghetto-example";
+export const demoSlugs = [ADULTING_DEMO_SLUG, DEMO_SLUG] as const;
+export function isDemoSlug(slug: string) {
+  return demoSlugs.some((demo) => demo === slug);
+}
 export const estimatedProcessing = (subtotal: number) => subtotal ? Math.ceil((subtotal + 30) / 0.971) - subtotal : 0;

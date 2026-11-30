@@ -1,6 +1,19 @@
-import { DEMO_SLUG, scheduledDates, type PublicShow } from "./types";
+import adulting from "./adulting-sample.json";
+import { ADULTING_DEMO_SLUG, DEMO_SLUG, scheduledDates, type PublicShow } from "./types";
 
-export function demoShow(): PublicShow {
+export function demoShow(slug = DEMO_SLUG): PublicShow {
+  if (slug === ADULTING_DEMO_SLUG) {
+    const dates = scheduledDates([0], []);
+    return {
+      ...adulting.feed, slug, sampleRss: adulting.rss, youtube: "https://www.youtube.com/@Adultingisghetto_/videos",
+      demo: true, claimed: true, bookable: true, audience: "",
+      packages: [
+        { id: "demo-pre", title: "Pre-roll mention", description: "A short introduction to your brand at the start of the show.", placement: "Pre-roll", seconds: 30, price: 12500, slots: 1, active: true },
+        { id: "demo-mid", title: "Host-read mid-roll", description: "A host-read spot during the episode, with a link in the show notes.", placement: "Mid-roll", seconds: 60, price: 25000, slots: 1, active: true },
+      ],
+      dates: { "demo-pre": dates, "demo-mid": dates },
+    };
+  }
   const dates = scheduledDates([2, 4], []);
   const episodes = [
     {

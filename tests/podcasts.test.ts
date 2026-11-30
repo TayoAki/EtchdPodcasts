@@ -5,14 +5,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../src/lib/podcasts/auth";
-import { attachBrief, bookingTotals, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
+import { attachBrief, bookingTotals, holdDates, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings, startCheckout } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
 import { demoShow } from "../src/lib/podcasts/demo";
+import { directoryShow, discoverPodcasts } from "../src/lib/podcasts/directory";
 import { mergeEpisodes, parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
 import { downloadPublic } from "../src/lib/podcasts/public-http";
 import { searchEpisodes, searchQuotes } from "../src/lib/podcasts/search";
 import { openDates } from "../src/lib/podcasts/store";
-import { scheduledDates, type Feed, type Settings } from "../src/lib/podcasts/types";
+import { ADULTING_DEMO_SLUG, scheduledDates, type Feed, type Settings } from "../src/lib/podcasts/types";
 
 let directory: string;
 const owner = "host@example.org";
@@ -80,8 +81,8 @@ test("keeps episodes with distinct pages when they share audio and omit GUIDs", 
 
 test("refresh replaces moved audio and reconciles previously imported fallback IDs", () => {
   const url = "https://publisher.example.org/";
-  const episodeWith = (audio: string, title = "Episode") => parseFeed(`<rss><channel><title>Audio migration</title>
-    <item><title>${title}</title><link>/episode</link><enclosure url="${audio}" /></item>
+  const episodeWith = (audio: string) => parseFeed(`<rss><channel><title>Audio migration</title>
+    <item><title>Episode</title><link>/episode</link><enclosure url="${audio}" /></item>
     </channel></rss>`, url).feed.episodes[0];
   const oldAudio = episodeWith("/old.mp3");
   const previous = { ...oldAudio, transcript: [{ text: "Old audio transcript" }], transcriptSource: "audio" as const };
@@ -126,6 +127,36 @@ test("matches real source quotes and episode metadata", async () => {
   assert.equal(found.timestamp_seconds, 754);
   assert.match(found.text, /doing interesting work/);
   assert.equal(found.source, "publisher transcript");
+});
+
+test("discovers the Adulting Is Ghetto sample and keeps live listings to published shows", async () => {
+  const result = await discoverPodcasts("adulting is ghetto", 5);
+  assert.deepEqual(result.podcasts.map(({ slug }) => slug), [ADULTING_DEMO_SLUG]);
+  assert.equal(result.podcasts[0].demo, true);
+  const sample = await directoryShow(result.podcasts[0].slug);
+  assert(sample);
+  const [episode] = searchEpisodes(sample, "investing into real estate", 1);
+  assert.match(episode.title, /Investing into Real Estate/);
+  assert.match(episode.audio_url, /^https:\/\/anchor\.fm\//);
+  const dates = sample.dates["demo-pre"].slice(0, 1);
+  assert.equal((await holdDates(sample.slug, "demo-pre", dates)).id, "");
+  assert.deepEqual(await startCheckout(new Request("http://localhost:3000"), sample.slug, undefined, "demo-pre", dates, brief), { demo: true });
+
+  const firstPage = await discoverPodcasts("", 1);
+  assert.equal(firstPage.next_offset, 1);
+  const afterDemos = await discoverPodcasts("", 1, 2);
+  assert.deepEqual(afterDemos.podcasts.map(({ slug }) => slug), [slug]);
+  assert(await directoryShow(slug));
+  const sql = await db();
+  for (const [hiddenSlug, title, email, published] of [
+    ["directory-unclaimed", "Unlisted unclaimed", null, true],
+    ["directory-unpublished", "Unlisted unpublished", owner, false],
+  ] as const) {
+    await sql.query("INSERT INTO etchd_shows (slug,rss_url,feed,feed_email,settings,owner_email) VALUES ($1,$2,$3,'',$4,$5)",
+      [hiddenSlug, "https://example.org/" + hiddenSlug, JSON.stringify({ ...feed, title }), JSON.stringify({ ...settings, published }), email]);
+    assert.equal(await directoryShow(hiddenSlug), null);
+  }
+  assert.deepEqual((await discoverPodcasts("unlisted", 5)).podcasts, []);
 });
 
 test("applies Free and Pro fees and estimates optional processing", () => {

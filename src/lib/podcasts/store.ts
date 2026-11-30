@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { db, hasDatabase, type Sql } from "./db";
 import { demoShow } from "./demo";
 import { loadFeed, mergeEpisodes } from "./feed";
-import { DEMO_SLUG, scheduledDates, type Feed, type PublicShow, type Settings } from "./types";
+import { isDemoSlug, scheduledDates, type Feed, type PublicShow, type Settings } from "./types";
 
 export class PodcastError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
@@ -47,7 +47,7 @@ export function openDates(settings: Settings, held: InventoryRow[]) {
 }
 
 export async function publicShow(slug: string): Promise<PublicShow | null> {
-  if (slug === DEMO_SLUG) return demoShow();
+  if (isDemoSlug(slug)) return demoShow(slug);
   if (!hasDatabase() || !/^[a-z0-9-]{2,60}$/.test(slug)) return null;
   const show = await lookupShow(slug);
   if (!show) return null;
@@ -74,7 +74,7 @@ export async function importFeed(url: string) {
   const { feed, ownerEmail } = imported;
   const base = feed.title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48).replace(/-$/, "") || "podcast";
   const settings: Settings = { audience: "", days: feed.days, blackout: [], packages: [], passProcessing: false, published: false };
-  for (const slug of [base.length < 2 || base === DEMO_SLUG ? "" : base, ...Array.from({ length: 3 }, () => base + "-" + randomBytes(4).toString("hex"))]) {
+  for (const slug of [base.length < 2 || isDemoSlug(base) ? "" : base, ...Array.from({ length: 3 }, () => base + "-" + randomBytes(4).toString("hex"))]) {
     if (!slug) continue;
     const inserted = await sql.query<{ slug: string }>(`
       INSERT INTO etchd_shows (slug, rss_url, feed, feed_email, settings) VALUES ($1,$2,$3,$4,$5)

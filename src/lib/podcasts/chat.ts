@@ -8,12 +8,12 @@ type Citation = { id: string; episode: ListeningEpisode; excerpt: string; source
 export type PodcastReply = { text: string; citations: Citation[]; mode: "ai" | "source" };
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-const commonWords = new Set(("about after all any are been can could did does for from had has have here how into its me more most " +
+const commonWords = new Set(("an as at be by do if in is it my no or so up us we about after all any are been can could did does for from had has have here how into its me more most " +
   "of on out podcast said say search should some than that the their them then there these they this those through to was " +
   "were what when where which who will with would you your episode episodes show tell talk talked find discussed").split(" "));
 
 function searchTerms(input: string) {
-  return (input.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length > 2 && !commonWords.has(word));
+  return (input.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => word.length >= 2 && !commonWords.has(word));
 }
 
 function playable({ id, title, date, url, audio_url }: ReturnType<typeof searchEpisodes>[number]): ListeningEpisode {

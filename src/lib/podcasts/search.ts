@@ -2,8 +2,14 @@ import { downloadPublic } from "./public-http";
 import { parseTranscript } from "./feed";
 import type { Episode, PublicShow } from "./types";
 
-const terms = (query: string) => [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 12);
-const relevance = (value: string, words: string[]) => words.reduce((score, word) => score + Number(value.toLowerCase().includes(word)), 0);
+function terms(query: string) {
+  return [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 12).map((word) =>
+    word.length <= 2 ? new RegExp("(?<![\\p{L}\\p{N}])" + word + "(?![\\p{L}\\p{N}])", "u") : word);
+}
+function relevance(value: string, words: ReturnType<typeof terms>) {
+  const lower = value.toLowerCase();
+  return words.reduce((score, word) => score + Number(typeof word === "string" ? lower.includes(word) : word.test(lower)), 0);
+}
 function episodeResult(episode: Episode) {
   return { id: episode.id, title: episode.title, summary: episode.summary, date: episode.published, url: episode.url, audio_url: episode.audio };
 }
@@ -42,7 +48,7 @@ export async function searchQuotes(show: EpisodeSource, query: string, limit: nu
     const { segments, source } = await episodeTranscript(episode);
     return segments.map((segment) => ({
       text: segment.text, timestamp_seconds: segment.start ?? null, end_seconds: segment.end ?? null, source, episode: episodeResult(episode),
-      score: relevance(segment.text, words) + (segment.text.toLowerCase().includes(query.toLowerCase()) ? 3 : 0),
+      score: relevance(segment.text, words) + (words.length > 1 && segment.text.toLowerCase().includes(query.toLowerCase()) ? 3 : 0),
     })).filter((result) => result.score > 0);
   }));
   return found.flat().sort((a, b) => b.score - a.score).slice(0, limit)

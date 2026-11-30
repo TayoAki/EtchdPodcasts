@@ -173,6 +173,17 @@ test("uses source-owned clip timing and refuses invented chat citation IDs", asy
   assert(notes.length > 0 && notes.every(({ source, clip }) => source === "RSS show notes" && !clip));
 });
 
+test("retrieves two-letter topics as whole words", async () => {
+  const sample = demoShow();
+  const [relevant, unrelated] = sample.episodes;
+  const evidence = await podcastEvidence({ ...sample, episodes: [
+    { ...relevant, title: "AI in podcasting", summary: "How AI changes podcasting", transcript: [{ text: "AI tools can improve audio." }] },
+    { ...unrelated, title: "Daily habits", summary: "Daily routines", transcript: [{ text: "A detail they said often." }] },
+  ] }, [{ role: "user", content: "What has the show said about AI?" }]);
+  assert(evidence.some(({ source }) => source === "publisher transcript"));
+  assert(evidence.every(({ episode }) => episode.id === relevant.id));
+});
+
 test("matches real source quotes and episode metadata", async () => {
   const show = demoShow();
   assert.equal(searchEpisodes(show, "momentum", 1)[0].title, "What founders get wrong about momentum");

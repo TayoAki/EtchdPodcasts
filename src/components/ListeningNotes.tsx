@@ -9,7 +9,11 @@ import { api, problem } from "@/lib/podcasts/client";
 
 export function useListeningNotes(slug: string) {
   const [notes, setNotes] = useState<ListeningNote[]>([]);
-  const [editing, setEditing] = useState<ListeningNote | null>(null);
+  const [editors, setEditors] = useState<Record<string, ListeningNote>>({});
+  function edit(note: ListeningNote) { setEditors((open) => ({ ...open, [note.id]: note })); }
+  function close(id: string) {
+    setEditors((open) => { const next = { ...open }; delete next[id]; return next; });
+  }
   const [error, setError] = useState("");
   useEffect(() => {
     const reload = () => {
@@ -26,7 +30,7 @@ export function useListeningNotes(slug: string) {
       const note = captureMoment(episode, time, clip);
       localStorage.setItem(notePrefix(slug) + note.id, JSON.stringify(note));
       setNotes(readNotes(localStorage, slug));
-      setEditing(note);
+      edit(note);
       setError("");
     } catch { setError("The moment could not be saved. Check that this browser allows site storage and has space available."); }
   }
@@ -34,13 +38,13 @@ export function useListeningNotes(slug: string) {
     try {
       changeNote(localStorage, slug, note, text);
       setNotes(readNotes(localStorage, slug));
-      setEditing(null);
+      close(note.id);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "The note could not be updated.");
     }
   }
-  return { notes, editing, setEditing, error, capture, update };
+  return { notes, editors, edit, close, error, capture, update };
 }
 
 export function ListeningNotes({ slug, show, book, play }: {
@@ -73,17 +77,17 @@ export function ListeningNotes({ slug, show, book, play }: {
       <h3>{note.episode.title}</h3>
       <button type="button" className="button outline small" onClick={() => void replay(note)}>
         <Play size={14}/> Replay {cueLabel(note.clip)}</button>
-      {book.editing?.id === note.id ? <form className="field-grid" onSubmit={(event) => {
+      {book.editors[note.id] ? <form className="field-grid" onSubmit={(event) => {
         event.preventDefault();
         const text = String(new FormData(event.currentTarget).get("text") ?? "");
-        book.update(book.editing!, text);
+        book.update(book.editors[note.id], text);
       }}>
-        <label>Your note<textarea name="text" rows={3} maxLength={6000} defaultValue={book.editing.text} placeholder="What do you want to remember?"/></label>
+        <label>Your note<textarea name="text" rows={3} maxLength={6000} defaultValue={book.editors[note.id].text} placeholder="What do you want to remember?"/></label>
         <div className="episode-actions"><button className="button primary small">Save note</button>
-          <button type="button" className="button outline small" onClick={() => book.setEditing(null)}>Cancel</button></div>
+          <button type="button" className="button outline small" onClick={() => book.close(note.id)}>Cancel</button></div>
       </form> : <>
         {note.text && <p className="note-text">{note.text}</p>}
-        <div className="episode-actions"><button className="button outline small" onClick={() => book.setEditing(note)}>{note.text ? "Edit note" : "Add note"}</button>
+        <div className="episode-actions"><button className="button outline small" onClick={() => book.edit(note)}>{note.text ? "Edit note" : "Add note"}</button>
           <button className="button ghost small" onClick={() => { if (window.confirm("Delete this saved moment and its note?")) book.update(note, null); }}>Delete</button></div>
       </>}
     </article>)}

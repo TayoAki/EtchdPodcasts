@@ -189,6 +189,9 @@ test("retrieves two-letter topics as whole words", async () => {
   ] }, [{ role: "user", content: "What has the show said about AI?" }]);
   assert(evidence.some(({ source }) => source === "publisher transcript"));
   assert(evidence.every(({ episode }) => episode.id === relevant.id));
+  const japanese = { episodes: [{ ...relevant, title: "不動産投資", transcript: [{ text: "不動産投資を学ぶ" }] }] };
+  assert.equal(searchEpisodes(japanese, "投資", 1).length, 1);
+  assert.equal((await searchQuotes(japanese, "投資", 1)).length, 1);
 });
 
 test("includes matching content late in a long episode note", async () => {

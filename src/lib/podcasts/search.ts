@@ -4,7 +4,7 @@ import type { Episode, PublicShow } from "./types";
 
 function terms(query: string) {
   return [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 12).map((word) =>
-    word.length <= 2 ? new RegExp("(?<![\\p{L}\\p{N}])" + word + "(?![\\p{L}\\p{N}])", "u") : word);
+    /^[a-z0-9]{1,2}$/.test(word) ? new RegExp("(?<![a-z0-9])" + word + "(?![a-z0-9])") : word);
 }
 function relevance(value: string, words: ReturnType<typeof terms>) {
   const lower = value.toLowerCase();

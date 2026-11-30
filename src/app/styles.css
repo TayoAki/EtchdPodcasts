@@ -230,12 +230,15 @@ input[type="checkbox"] { accent-color: var(--violet); margin: 2px 0 0; }
 .graph-filters button, .graph-back { display: inline-flex; align-items: center; gap: 6px; color: var(--violet-deep); font-size: 13px; font-weight: 690; }
 .graph-filters button { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; background: #fff; }
 .graph-filters button[aria-pressed="true"] { border-color: #b59ae7; background: #f1e9ff; }
-.graph-navigation { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 6px; }
+.graph-navigation { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
 .graph-back { min-height: 36px; }
-.graph-network { position: relative; min-height: clamp(18rem, 34vw, 23rem); background: #f9f6fd; border: 1px solid #e8def5; border-radius: 14px; }
+.graph-network { position: relative; isolation: isolate; overflow: clip; scroll-margin-top: 3rem; min-height: clamp(18rem, 34vw, 23rem); background: #f9f6fd; border: 1px solid #e8def5; border-radius: 14px; }
+.graph-position { position: absolute; inset: 0; pointer-events: none; }
+.graph-position[data-focused="true"] { z-index: 1; }
+.graph-position:not([inert]) > button { pointer-events: auto; }
 .graph-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke: #ac93c9; stroke-width: 1; }
 .graph-focus, .graph-map-node { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; width: max-content; padding: 8px; border-radius: 9px; text-align: start; }
-.graph-focus { top: 50%; left: 50%; z-index: 1; max-width: 29%; background: var(--violet-deep); color: #fff; }
+.graph-focus { max-width: 29%; background: var(--violet-deep); color: #fff; }
 .graph-focus div { min-width: 0; }
 .graph-focus h3, .graph-map-node span { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .graph-focus h3 { font-size: clamp(12px, 2vw, 17px); line-height: 1.18; }

@@ -20,6 +20,7 @@
     "fast-xml-parser": "5.12.1",
     "ipaddr.js": "^2.3.0",
     "lucide-react": "^0.468.0",
+    "motion": "12.23.26",
     "next": "16.4.6",
     "pg": "8.23.1",
     "react": "19.3.0",

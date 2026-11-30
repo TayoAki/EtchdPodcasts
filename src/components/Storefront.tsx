@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Network, Play, Plug, Sparkles, X } from "lucide-react";
 import { Artwork } from "./Artwork";
 import { Status } from "./Access";
 import { McpConnector } from "./McpConnector";
 import { EpisodeLibrary } from "./EpisodeLibrary";
-import { PodcastGraph } from "./PodcastGraph";
 import { PodcastChat, audioTime } from "./PodcastChat";
 import { api, problem } from "@/lib/podcasts/client";
 import { DEMO_SLUG, dateLabel, estimatedProcessing, isHlsAudio, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
@@ -17,6 +17,7 @@ import type { AudioClip } from "@/lib/podcasts/chat";
 
 type Mode = "sponsor" | "episodes" | "ai" | "graph";
 type Playback = { episode: ListeningEpisode; clip?: AudioClip };
+const PodcastGraph = dynamic(() => import("./PodcastGraph").then((module) => module.PodcastGraph));
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 const monthName = (date: Date) => new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
 const dayOffset = (date: string) => new Date(date + "T00:00:00Z");

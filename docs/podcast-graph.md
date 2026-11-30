@@ -26,7 +26,14 @@ The map draws at most six real immediate neighbors of the selected node. Selecti
 
 The bounded layout gives each focus state a predictable reading order. A force-directed layout becomes useful for exploratory tasks such as spotting communities across many shows. At that scale, test the tasks first and compare rendering and navigation with a dedicated engine such as Cytoscape.js. Keep the HTML connection list and visible source details. [Cytoscape.js](https://js.cytoscape.org/)
 
-The storefront reads the public graph only when the Graph tab is open. MCP clients can retrieve catalog slices independently using `nextOffset`. Both views use the same relationship rules. If graph queries expand to multiple shows or many transcript passages, measure payload size, latency, and query patterns before introducing indexed server-side neighborhoods or a separate graph store.
+The storefront fetches the full public graph only when the Graph tab is open. MCP clients can retrieve catalog slices independently using `nextOffset`. Both views use the same relationship rules. If graph queries expand to multiple shows or many transcript passages, measure payload size, latency, and query patterns before introducing indexed server-side neighborhoods or a separate graph store.
+
+To check the graph component with Impeccable locally, install the design skill in the repository and run its detector.
+
+```sh
+npx impeccable install -y --providers=devin --scope=project --no-hooks
+npx impeccable detect src/components/PodcastGraph.tsx
+```
 
 ## Next extensions
 

@@ -68,8 +68,20 @@ function guestNotes(description: string): PersonCredit[] {
   }).slice(0, 16);
 }
 
-function episodeSeason(item: Element): EpisodeSeason | undefined {
-  for (const tag of [item["podcast:season"], item["itunes:season"]]) {
+function episodeSeason(rss: Element, channel: Element, item: Element): EpisodeSeason | undefined {
+  const podcast = "https://podcastindex.org/namespace/1.0";
+  const itunes = "http://www.itunes.com/dtds/podcast-1.0.dtd";
+  const tags = Object.entries(item).flatMap(([key, value]) => {
+    const match = /^(?:(.+):)?season$/.exec(key);
+    if (!match) return [];
+    const prefix = match[1];
+    const declaration = prefix ? "@_xmlns:" + prefix : "@_xmlns";
+    const legacy = prefix === "podcast" ? podcast : prefix === "itunes" ? itunes : "";
+    return list(value).map((tag) => ({
+      tag, namespace: obj(tag)[declaration] ?? item[declaration] ?? channel[declaration] ?? rss[declaration] ?? legacy,
+    }));
+  });
+  for (const { tag } of [...tags.filter(({ namespace }) => namespace === podcast), ...tags.filter(({ namespace }) => namespace === itunes)]) {
     const value = string(tag).trim();
     const number = Number(value);
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(number) || number < 1) continue;
@@ -81,7 +93,8 @@ function episodeSeason(item: Element): EpisodeSeason | undefined {
 export function parseFeed(xml: string, feedUrl: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error("This URL did not return a valid podcast RSS feed.");
   const parsed = obj(parser.parse(xml));
-  const channel = obj(obj(parsed.rss).channel);
+  const rss = obj(parsed.rss);
+  const channel = obj(rss.channel);
   const title = plainText(string(channel.title), 160);
   if (!title) throw new Error("This feed is missing a podcast title.");
   const rawDescription = first(channel.description, channel["itunes:summary"]);
@@ -113,7 +126,7 @@ export function parseFeed(xml: string, feedUrl: string) {
     const itemPeople = personCredits(item["podcast:person"], feedUrl);
     const credited = new Set(itemPeople.map(({ name }) => personNameKey(name)));
     const credits = [...itemPeople, ...guestNotes(description).filter(({ name }) => !credited.has(personNameKey(name)))];
-    const season = episodeSeason(item);
+    const season = episodeSeason(rss, channel, item);
     const episode: Episode = {
       id: "", title, summary: plainText(description, 6000),
       published: Number.isFinite(+date) ? date.toISOString().slice(0, 10) : "",

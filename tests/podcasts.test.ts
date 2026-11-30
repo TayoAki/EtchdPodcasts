@@ -233,6 +233,19 @@ test("preserves a stable named season across pages and distinguishes inferred to
     target === season.id && evidence.method === "publisher" && evidence.url === "https://publisher.example.org/rss"));
 });
 
+test("resolves season namespaces by scope and prefers Podcasting 2.0", () => {
+  const { feed } = parseFeed(`<rss xmlns:p="https://podcastindex.org/namespace/1.0" xmlns:podcast="urn:unrelated">
+    <channel xmlns:apple="http://www.itunes.com/dtds/podcast-1.0.dtd"><title>Publisher</title>
+      <item><title>Both</title><apple:season>3</apple:season><p:season name="On location">2</p:season></item>
+      <item xmlns:p="urn:unrelated"><title>Apple</title><p:season>4</p:season><apple:season>2</apple:season></item>
+      <item><title>Other</title><podcast:season>4</podcast:season></item>
+      <item><title>Local</title><season xmlns="https://podcastindex.org/namespace/1.0">5</season></item>
+    </channel></rss>`, "https://publisher.example.org/rss");
+  assert.deepEqual(feed.episodes.map(({ season }) => [season?.number, season?.label]), [
+    [2, "On location"], [2, undefined], [undefined, undefined], [5, undefined],
+  ]);
+});
+
 test("links the same Adulting guest to earlier and later episodes with playable sources", () => {
   const show = demoShow(ADULTING_DEMO_SLUG);
   const graph = podcastGraph(show, show.episodes.length, 0, show.sampleRss);

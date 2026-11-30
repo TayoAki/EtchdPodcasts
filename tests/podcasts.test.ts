@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +8,7 @@ import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../
 import { attachBrief, bookingTotals, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
 import { demoShow } from "../src/lib/podcasts/demo";
-import { parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
+import { mergeEpisodes, parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
 import { downloadPublic } from "../src/lib/podcasts/public-http";
 import { searchEpisodes, searchQuotes } from "../src/lib/podcasts/search";
 import { openDates } from "../src/lib/podcasts/store";
@@ -62,10 +63,36 @@ test("rejects downloads to non-public hosts", async () => {
 test("keeps episodes with distinct enclosures when they share a page and omit GUIDs", () => {
   const url = "https://publisher.example.org/";
   const { feed } = parseFeed(`<rss><channel><title>Shared page</title>
-    <item><title>First</title><link>/episodes</link><enclosure url="/first.mp3" /></item>
-    <item><title>Second</title><link>/episodes</link><enclosure url="/second.mp3" /></item>
+    <item><title>Same title</title><link>/episodes</link><enclosure url="/first.mp3" /></item>
+    <item><title>Same title</title><link>/episodes</link><enclosure url="/second.mp3" /></item>
     </channel></rss>`, url);
   assert.deepEqual(feed.episodes.map(({ audio }) => audio), [url + "first.mp3", url + "second.mp3"]);
+});
+
+test("keeps episodes with distinct pages when they share audio and omit GUIDs", () => {
+  const url = "https://publisher.example.org/";
+  const { feed } = parseFeed(`<rss><channel><title>Shared audio</title>
+    <item><title>Same title</title><link>/first</link><enclosure url="/episodes.mp3" /></item>
+    <item><title>Same title</title><link>/second</link><enclosure url="/episodes.mp3" /></item>
+    </channel></rss>`, url);
+  assert.deepEqual(feed.episodes.map((episode) => episode.url), [url + "first", url + "second"]);
+});
+
+test("refresh replaces moved audio and reconciles previously imported fallback IDs", () => {
+  const url = "https://publisher.example.org/";
+  const episodeWith = (audio: string, title = "Episode") => parseFeed(`<rss><channel><title>Audio migration</title>
+    <item><title>${title}</title><link>/episode</link><enclosure url="${audio}" /></item>
+    </channel></rss>`, url).feed.episodes[0];
+  const oldAudio = episodeWith("/old.mp3");
+  const previous = { ...oldAudio, transcript: [{ text: "Old audio transcript" }], transcriptSource: "audio" as const };
+  const current = episodeWith("/new.mp3");
+  assert.equal(current.id, previous.id);
+  assert.equal(episodeWith("/new.mp3", "Updated title").id, previous.id);
+  const legacyId = createHash("sha256").update(previous.audio).digest("hex").slice(0, 24);
+  for (const id of [previous.id, legacyId]) {
+    assert.deepEqual(mergeEpisodes([{ ...previous, id }], [current]), [current]);
+    assert.deepEqual(mergeEpisodes([{ ...previous, id }], [oldAudio]), [previous]);
+  }
 });
 
 test("discovers and parses standard SubRip transcripts with timestamps", () => {

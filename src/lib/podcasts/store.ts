@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { db, hasDatabase, type Sql } from "./db";
 import { demoShow } from "./demo";
-import { episodeId, loadFeed } from "./feed";
+import { loadFeed, mergeEpisodes } from "./feed";
 import { DEMO_SLUG, scheduledDates, type Feed, type PublicShow, type Settings } from "./types";
 
 export class PodcastError extends Error {
@@ -93,18 +93,7 @@ export async function refreshFeed(slug: string, email: string) {
   const sql = await db();
   await sql.transaction(async (tx) => {
     const current = await ownedShow(slug, email, tx, true);
-    const old = new Map(current.feed.episodes.map((episode) => [episode.id, episode]));
-    const fresh = updated.feed.episodes.map((episode) => {
-      const legacy = episode.url ? old.get(episodeId(episode.url)) : undefined;
-      const matchingLegacy = episode.audio && legacy?.audio === episode.audio ? legacy : undefined;
-      const previous = old.get(episode.id) ?? matchingLegacy;
-      if (matchingLegacy) old.delete(matchingLegacy.id);
-      old.delete(episode.id);
-      return previous?.transcript?.length && previous.audio === episode.audio
-        ? { ...episode, transcript: previous.transcript, transcriptSource: previous.transcriptSource }
-        : episode;
-    });
-    updated.feed.episodes = [...fresh, ...old.values()].sort((a, b) => b.published.localeCompare(a.published)).slice(0, 1000);
+    updated.feed.episodes = mergeEpisodes(current.feed.episodes, updated.feed.episodes);
     await tx.query("UPDATE etchd_shows SET feed = $1, feed_email = $2 WHERE slug = $3", [JSON.stringify(updated.feed), updated.ownerEmail, slug]);
   });
 }

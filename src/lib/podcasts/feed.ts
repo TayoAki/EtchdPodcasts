@@ -9,7 +9,9 @@ const list = (value: unknown): unknown[] => Array.isArray(value) ? value : value
 const string = (value: unknown): string => typeof value === "string" ? value : typeof obj(value)["#text"] === "string" ? obj(value)["#text"] as string : "";
 const first = (...values: unknown[]) => values.map(string).find(Boolean) ?? "";
 const parser = new XMLParser({ ignoreAttributes: false, parseTagValue: false, processEntities: true });
-export const episodeId = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 24);
+const episodeId = (value: string) => createHash("sha256").update(value).digest("hex").slice(0, 24);
+const episodeKey = ({ url, title, published }: Episode) => JSON.stringify([url, title, published]);
+const episodeVariant = (episode: Episode) => JSON.stringify([episodeKey(episode), episode.audio]);
 const timedTranscript = /vtt|srt|subrip/i;
 
 export function plainText(value: string, limit: number) {
@@ -35,28 +37,41 @@ export function parseFeed(xml: string, feedUrl: string) {
   const rawDescription = first(channel.description, channel["itunes:summary"]);
   const website = webUrl(string(channel.link), feedUrl);
   const linkSources = rawDescription + " " + website + " " + list(channel["atom:link"]).map((link) => string(obj(link)["@_href"])).join(" ");
-  const episodes = new Map<string, Episode>();
+  const byGuid = new Map<string, Episode>();
+  const fallbacks = new Map<string, Map<string, Episode>>();
   for (const raw of list(channel.item).slice(0, 1000)) {
     const item = obj(raw);
     const title = plainText(string(item.title), 220);
     if (!title) continue;
     const audio = webUrl(string(obj(item.enclosure)["@_url"]), feedUrl);
     const url = webUrl(string(item.link), feedUrl) || audio;
-    const id = episodeId(first(item.guid, audio, url, title + string(item.pubDate)));
+    const guid = string(item.guid);
     const date = new Date(string(item.pubDate));
     const captions = list(item["podcast:transcript"]).map(obj);
     const textCaption = captions.find((caption) => {
       const kind = string(caption["@_type"]);
       return timedTranscript.test(kind) || /plain|json/i.test(kind);
     });
-    episodes.set(id, {
-      id, title, summary: plainText(first(item.description, item["content:encoded"], item["itunes:summary"]), 6000),
+    const episode: Episode = {
+      id: "", title, summary: plainText(first(item.description, item["content:encoded"], item["itunes:summary"]), 6000),
       published: Number.isFinite(+date) ? date.toISOString().slice(0, 10) : "",
       url, audio, transcriptUrl: webUrl(string(textCaption?.["@_url"]), feedUrl),
       transcriptKind: string(textCaption?.["@_type"]),
-    });
+    };
+    if (guid) {
+      const id = episodeId(guid);
+      byGuid.set(id, { ...episode, id });
+      continue;
+    }
+    const base = episodeId(url || title + string(item.pubDate));
+    const variants = fallbacks.get(base) ?? new Map<string, Episode>();
+    variants.set(episodeVariant(episode), episode);
+    fallbacks.set(base, variants);
   }
-  const all = [...episodes.values()].sort((a, b) => b.published.localeCompare(a.published));
+  const extras = [...fallbacks].flatMap(([base, variants]) =>
+    [...variants].map(([variant, episode]) => ({ ...episode, id: variants.size > 1 || byGuid.has(base) ? episodeId(variant) : base })),
+  );
+  const all = [...byGuid.values(), ...extras].sort((a, b) => b.published.localeCompare(a.published));
   const weekdays = all.slice(0, 8).filter((episode) => episode.published)
     .map((episode) => new Date(episode.published).getUTCDay());
   const days = [...new Set(weekdays)].sort((a, b) => weekdays.filter((d) => d === b).length - weekdays.filter((d) => d === a).length);
@@ -69,6 +84,36 @@ export function parseFeed(xml: string, feedUrl: string) {
   };
   const ownerEmail = first(obj(channel["itunes:owner"])["itunes:email"]).trim().toLowerCase();
   return { feed, ownerEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) ? ownerEmail : "", rawDescription };
+}
+
+export function mergeEpisodes(previous: Episode[], fresh: Episode[]) {
+  const old = new Map(previous.map((episode) => [episode.id, episode]));
+  const freshIds = new Set(fresh.map((episode) => episode.id));
+  const freshKeyCounts = new Map<string, number>();
+  for (const episode of fresh) {
+    const key = episodeKey(episode);
+    freshKeyCounts.set(key, (freshKeyCounts.get(key) ?? 0) + 1);
+  }
+  // Index older fallback IDs for refreshes across an audio move or an ID change.
+  const aliases = new Map<string, Episode[]>();
+  for (const episode of previous) {
+    if (!episode.url || freshIds.has(episode.id)) continue;
+    const key = episodeKey(episode);
+    const fallbackIds = [episodeId(episode.url), episodeId(episodeVariant(episode)), episodeId(episode.audio)];
+    if (fallbackIds.includes(episode.id)) aliases.set(key, [...(aliases.get(key) ?? []), episode]);
+  }
+  const updated = fresh.map((episode) => {
+    const key = episodeKey(episode);
+    const matches = (aliases.get(key) ?? []).filter((candidate) => old.has(candidate.id));
+    const sameAudio = matches.find((candidate) => candidate.audio === episode.audio);
+    const soleMatch = freshKeyCounts.get(key) === 1 && matches.length === 1 ? matches[0] : undefined;
+    const match = old.get(episode.id) ?? sameAudio ?? soleMatch;
+    if (match) old.delete(match.id);
+    return match?.transcript?.length && match.audio === episode.audio
+      ? { ...episode, transcript: match.transcript, transcriptSource: match.transcriptSource }
+      : episode;
+  });
+  return [...updated, ...old.values()].sort((a, b) => b.published.localeCompare(a.published)).slice(0, 1000);
 }
 
 export async function loadFeed(url: string) {

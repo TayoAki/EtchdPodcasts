@@ -8,7 +8,10 @@ export class PodcastError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
 export type ShowRow = { slug: string; rss_url: string; feed: Feed; feed_email: string; owner_email: string | null; settings: Settings };
-export type Account = { email: string; stripe_account: string | null; stripe_customer: string | null; stripe_subscription: string | null; pro: boolean; charges_enabled: boolean };
+export type Account = {
+  email: string; stripe_account: string | null; stripe_account_v2: boolean;
+  stripe_customer: string | null; stripe_subscription: string | null; pro: boolean; charges_enabled: boolean;
+};
 export type InventoryRow = { package_id: string; dates: string[] };
 
 export async function lookupShow(slug: string, sql?: Sql, lock = false) {

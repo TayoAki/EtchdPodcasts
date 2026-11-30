@@ -18,16 +18,24 @@ export async function connectAccount(request: Request, email: string, slug: stri
   const sql = await db();
   const connected = await sql.transaction(async (tx) => {
     const [owner] = await tx.query<Account>("SELECT * FROM etchd_accounts WHERE email = $1 FOR UPDATE", [email]);
-    if (owner.stripe_account) return owner.stripe_account;
-    const stripeAccount = await stripe.accounts.create({
-      type: "express", country: "US", email, capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-    }, { idempotencyKey: "etchd-connect-" + keyFor(email) });
-    await tx.query("UPDATE etchd_accounts SET stripe_account = $1 WHERE email = $2", [stripeAccount.id, email]);
-    return stripeAccount.id;
+    if (!owner) throw new PodcastError("Your creator account is unavailable.", 404);
+    if (owner.stripe_account) return { id: owner.stripe_account, v2: owner.stripe_account_v2 };
+    const stripeAccount = await stripe.v2.core.accounts.create({
+      contact_email: email, dashboard: "express",
+      identity: { country: "us" },
+      defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
+      configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+    }, { idempotencyKey: "etchd-connect-v2-" + keyFor(email) });
+    await tx.query("UPDATE etchd_accounts SET stripe_account = $1, stripe_account_v2 = true WHERE email = $2", [stripeAccount.id, email]);
+    return { id: stripeAccount.id, v2: true };
   });
   const studio = new URL("/podcasts/studio/" + slug, origin).href;
-  const link = await stripe.accountLinks.create({
-    account: connected, type: "account_onboarding", refresh_url: studio + "?stripe=refresh", return_url: studio + "?stripe=return",
+  const redirects = { refresh_url: studio + "?stripe=refresh", return_url: studio + "?stripe=return" };
+  const link = connected.v2 ? await stripe.v2.core.accountLinks.create({
+    account: connected.id,
+    use_case: { type: "account_onboarding", account_onboarding: redirects },
+  }) : await stripe.accountLinks.create({
+    account: connected.id, type: "account_onboarding", ...redirects,
   });
   return link.url;
 }
@@ -37,6 +45,7 @@ export async function syncConnect(connectedId: string) {
   await sql.transaction(async (tx) => {
     const found = await tx.query("SELECT email FROM etchd_accounts WHERE stripe_account = $1 FOR UPDATE", [connectedId]);
     if (!found.length) return;
+    // Stripe maps Accounts v2 merchants to the same readiness fields in its v1 retrieve API.
     const connected = await stripeClient().accounts.retrieve(connectedId);
     await tx.query("UPDATE etchd_accounts SET charges_enabled = $1 WHERE stripe_account = $2", [ready(connected), connectedId]);
   });

@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS etchd_accounts (
   email text PRIMARY KEY, stripe_account text UNIQUE, stripe_customer text UNIQUE, stripe_subscription text,
   pro boolean NOT NULL DEFAULT false, charges_enabled boolean NOT NULL DEFAULT false
 );
+ALTER TABLE etchd_accounts ADD COLUMN IF NOT EXISTS stripe_account_v2 boolean NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS etchd_shows (
   slug text PRIMARY KEY, rss_url text UNIQUE NOT NULL, feed jsonb NOT NULL, feed_email text NOT NULL,
   settings jsonb NOT NULL, owner_email text REFERENCES etchd_accounts(email), created_at timestamptz NOT NULL DEFAULT now()

@@ -21,7 +21,7 @@ Run `npm ci && npm run verify` on Node 22 to run the same typecheck, lint, tests
 
 1. Set the variables in `.env.example`. Point `ETCHD_DATABASE_URL` at a PostgreSQL database or Supabase direct/session-pooler connection with TLS and permissions to create the app tables. The app creates its schema on first database access. The web app uses a server-only database connection. Configure an HTTPS origin with `ETCHD_PUBLIC_URL`. Use a Node deployment with at least 180 seconds available for on-demand audio transcription.
 2. Configure a verified Resend sender. Sign-in and shared claim links are sent to the verified address. When the feed omits an owner email, a signed-in host can add a challenge to its show description and then verify control.
-3. Enable Stripe Connect Express and card payments for US accounts. Create a recurring USD price of $19 per month and set its ID as `STRIPE_PRO_PRICE_ID`. Enable the Stripe Customer Portal and its subscription management features. Register both webhook destinations with separate signing secrets:
+3. Enable Stripe Connect and direct card payments for US accounts. New creators use Stripe-hosted Express onboarding through Accounts v2. Stripe collects its processing fees, and EtchdPodcasts collects its application fee on Free bookings. Create a recurring USD price of $19 per month and set its ID as `STRIPE_PRO_PRICE_ID`. Enable the Stripe Customer Portal and its subscription management features. Register both webhook destinations with separate signing secrets:
 
    | Scope | Webhook path | Events |
    | --- | --- | --- |
@@ -34,7 +34,7 @@ Run `npm ci && npm run verify` on Node 22 to run the same typecheck, lint, tests
 
 ## Exercise Stripe in a sandbox
 
-Use a separate database and a Stripe test secret key with Connect enabled. Set `ETCHD_PUBLIC_URL` to the origin where you open the app. Configure sign-in email for the test host, then claim an RSS feed you control, onboard an Express test account, and publish a package.
+Use a separate database and a Stripe test secret key with Connect enabled. Set `ETCHD_PUBLIC_URL` to the origin where you open the app. Configure sign-in email for the test host, then claim an RSS feed you control, onboard a connected test account, and publish a package.
 
 Use Stripe CLI to forward the test events to local routes, or create the same two webhook destinations in Stripe Workbench for a deployed sandbox.
 

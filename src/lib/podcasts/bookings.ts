@@ -112,6 +112,9 @@ export async function startCheckout(request: Request, slug: string, holdId: stri
     quantity: 1, price_data: { currency: "usd", unit_amount: row.processing, product_data: { name: "Card processing estimate" } },
   });
   const session = await stripe.checkout.sessions.create({
+    ui_mode: "hosted_page", integration_identifier: "hosted_web_0001", origin_context: "web",
+    billing_address_collection: "auto", phone_number_collection: { enabled: false },
+    automatic_tax: { enabled: false }, allow_promotion_codes: false, submit_type: "auto",
     mode: "payment", allowed_payment_method_types: ["card"], line_items: lineItems, customer_email: row.email,
     metadata: { etchd_booking: row.id }, payment_intent_data: row.fee ? { application_fee_amount: row.fee } : undefined,
     success_url: page + "?checkout=return&booking=" + row.id, cancel_url: page + "?checkout=cancel",

@@ -168,6 +168,9 @@ test("uses source-owned clip timing and refuses invented chat citation IDs", asy
   assert.equal(clip?.episode.audio, "/podcast-art/good-signal-listening-demo.mp3");
   assert(clip);
   assert.equal(resolvePodcastReply({ answer: "Fabricated", citation_ids: ["source-666"] }, evidence), null);
+  const unanswered = resolvePodcastReply({ answer: "The sources don’t say.", citation_ids: [] }, evidence);
+  assert.match(unanswered!.text, /doesn’t answer that question/);
+  assert.deepEqual(unanswered!.citations, []);
   assert.deepEqual(resolvePodcastReply({ answer: "Start small.", citation_ids: [clip.id], start: 999 }, evidence)?.citations, [clip]);
   const notes = await podcastEvidence(demoShow(ADULTING_DEMO_SLUG), [{ role: "user", content: "What episodes cover investing in real estate?" }]);
   assert(notes.length > 0 && notes.every(({ source, clip }) => source === "RSS show notes" && !clip));

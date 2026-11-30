@@ -46,8 +46,11 @@ const modelReply = z.object({ answer: z.string().trim().min(1).max(2400), citati
 export function resolvePodcastReply(raw: unknown, evidence: Citation[]): PodcastReply | null {
   const reply = modelReply.safeParse(raw);
   if (!reply.success) return null;
+  if (!reply.data.citation_ids.length) {
+    return { text: "I found related material, but it doesn’t answer that question. Try asking about a specific episode or topic.", citations: [], mode: "ai" };
+  }
   const citations = [...new Set(reply.data.citation_ids)].map((id) => evidence.find((source) => source.id === id));
-  if (!citations.length || citations.some((source) => !source)) return null;
+  if (citations.some((source) => !source)) return null;
   return { text: reply.data.answer, citations: citations.filter((source) => source !== undefined), mode: "ai" };
 }
 

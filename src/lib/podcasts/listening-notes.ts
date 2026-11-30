@@ -16,12 +16,13 @@ export const notePrefix = (slug: string) => "etchd:notes:v1:" + slug + ":";
 
 export function captureMoment(episode: ListeningEpisode, time: number, playing?: AudioClip): ListeningNote {
   if (!Number.isFinite(time) || time < 0) throw new Error("Wait for the audio to load before saving a moment.");
-  const end = Math.min(time, playing?.end ?? time);
-  const start = Math.min(end, Math.max(0, end - 30, playing?.start ?? 0));
+  const lower = playing?.start ?? 0;
+  const end = Math.max(lower, Math.min(time, playing?.end ?? time));
+  const start = Math.max(lower, end - 30);
   return {
     id: crypto.randomUUID(), created: Date.now(), text: "",
     episode: { id: episode.id, title: episode.title, url: episode.url, audio: episode.audio, audioKind: episode.audioKind },
-    clip: end > start ? { start, end } : { start },
+    clip: end > start ? { start, end } : { start, ...(playing?.end !== undefined ? { end: playing.end } : {}) },
   };
 }
 

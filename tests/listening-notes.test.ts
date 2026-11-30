@@ -20,6 +20,7 @@ test("moments capture the preceding 30 seconds within the active clip and handle
   assert.deepEqual(captureMoment(episode, 7.5, { start: 5, end: 9 }).clip, { start: 5, end: 7.5 });
   assert.deepEqual(captureMoment(episode, 9.2, { start: 5, end: 9 }).clip, { start: 5, end: 9 });
   assert.deepEqual(captureMoment(episode, 0).clip, { start: 0 });
+  for (const time of [2, 5]) assert.deepEqual(captureMoment(episode, time, { start: 5, end: 9 }).clip, { start: 5, end: 9 });
   assert.throws(() => captureMoment(episode, NaN));
 });
 

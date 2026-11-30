@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { articleSource } from "./article-copy";
 import { db, hasDatabase, type Sql } from "./db";
 import { demoShow } from "./demo";
 import { loadFeed, mergeEpisodes } from "./feed";
@@ -110,11 +111,14 @@ export async function refreshFeed(slug: string, email: string, readFeed = loadFe
     updated.feed.episodes = mergeEpisodes(current.feed.episodes, updated.feed.episodes, (before, after) => aliases.set(before, after));
     if (aliases.size) {
       // Keep the permalink and draft copy while moving the episode reference used by Studio.
-      await tx.query(`UPDATE etchd_articles AS a SET episode_id=alias.value, source=a.source || jsonb_build_object('id',alias.value)
+      await tx.query(`UPDATE etchd_articles AS a SET episode_id=alias.value
         FROM jsonb_each_text($2::jsonb) AS alias WHERE a.slug=$1 AND a.episode_id=alias.key
         AND NOT EXISTS (SELECT 1 FROM etchd_articles b WHERE b.slug=a.slug AND b.episode_id=alias.value)`,
       [slug, JSON.stringify(Object.fromEntries(aliases))]);
     }
+    const sources = Object.fromEntries(updated.feed.episodes.map((episode) => [episode.id, articleSource(episode)]));
+    await tx.query(`UPDATE etchd_articles AS a SET source=episode.value FROM jsonb_each($2::jsonb) AS episode
+      WHERE a.slug=$1 AND a.episode_id=episode.key AND a.source IS DISTINCT FROM episode.value`, [slug, JSON.stringify(sources)]);
     await tx.query("UPDATE etchd_shows SET feed = $1, feed_email = $2 WHERE slug = $3", [JSON.stringify(updated.feed), updated.ownerEmail, slug]);
   });
 }

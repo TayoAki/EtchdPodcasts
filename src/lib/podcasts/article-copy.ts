@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Episode } from "./types";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 export const articleCopy = z.object({
@@ -9,6 +10,9 @@ export const articleCopy = z.object({
 export type ArticleCopy = z.infer<typeof articleCopy>;
 
 export type ArticleSource = { id: string; title: string; url: string; audio: string; audioKind?: "hls" };
+export function articleSource({ id, title, url, audio, audioKind }: Episode): ArticleSource {
+  return { id, title, url, audio, audioKind };
+}
 export type BlogArticle = ArticleCopy & {
   path: string; category: string; sources: ArticleSource[]; published: string;
   reference?: { name: string; url: string };

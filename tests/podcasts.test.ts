@@ -193,6 +193,34 @@ test("discovers and parses standard SubRip transcripts with timestamps", () => {
     [{ start: 3.5, end: 4, text: "Hello podcast!" }]);
 });
 
+test("blog citations follow RSS audio and publisher moves while retaining the reviewed copy", async () => {
+  const show = "article-audio-move";
+  const url = "https://publisher.example.org/audio.xml";
+  const rss = (link: string, audio: string) => parseFeed(`<rss><channel><title>Publisher</title>
+    <item><guid>stable-guid</guid><title>An episode</title><link>${link}</link><enclosure url="${audio}"/></item></channel></rss>`, url);
+  const original = rss("/original", "/old.mp3");
+  const moved = rss("/new", "/stream.m3u8");
+  const direct = rss("/current", "/current.mp3");
+  const episode = original.feed.episodes[0];
+  const copy = articleCopy.parse((await readBlog(ADULTING_DEMO_SLUG))!.articles[0]);
+  const sql = await db();
+  await sql.query("INSERT INTO etchd_shows(slug,rss_url,feed,feed_email,settings,owner_email) VALUES ($1,$2,$3,$4,$5,$4)",
+    [show, url, JSON.stringify(original.feed), owner, JSON.stringify({ ...settings, published: false })]);
+  // The writer can finish after an RSS refresh that kept the GUID.
+  await refreshFeed(show, owner, async () => ({ ...moved, url }));
+  const draft = await createArticleDraft(show, owner, episode, copy);
+  await saveArticle(show, episode.id, copy, true, draft.revision);
+  const source = (await readBlog(show))!.articles[0].sources[0];
+  assert.equal(source.audioKind, "hls");
+  assert.equal(source.audio, "https://publisher.example.org/stream.m3u8");
+  await refreshFeed(show, owner, async () => ({ ...direct, url }));
+  const article = (await readBlog(show))!.articles[0];
+  assert.equal(article.path, draft.path);
+  assert.equal(article.title, copy.title);
+  assert.deepEqual(article.sources, [{ id: episode.id, title: episode.title,
+    audio: "https://publisher.example.org/current.mp3", url: "https://publisher.example.org/current" }]);
+});
+
 test("uses audio enclosures before other enclosure types and imports publisher categories", () => {
   const { feed } = parseFeed(`<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>
     <title>Listening</title><itunes:category text="Education"><itunes:category text="Self-Improvement"/></itunes:category>

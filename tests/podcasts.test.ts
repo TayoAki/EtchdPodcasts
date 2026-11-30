@@ -150,6 +150,12 @@ test("prefers a direct enclosure over HLS to preserve transcripts on sync", () =
   assert.deepEqual(mergeEpisodes([{ ...previous, transcript }], current)[0].transcript, transcript);
 });
 
+test("does not treat playlist names in URL parameters as HLS audio", () => {
+  const { feed } = parseFeed(`<rss><channel><title>Publisher</title><item><title>Episode</title>
+    <enclosure url="/episode.mp3?next=stream.m3u8" type="audio/mpeg" /></item></channel></rss>`, "https://publisher.example.org/rss");
+  assert.equal(feed.episodes[0].audioKind, undefined);
+});
+
 test("searches and pages the catalog while returning only public listening fields", () => {
   const sample = demoShow(ADULTING_DEMO_SLUG);
   const first = episodePage(sample.episodes);

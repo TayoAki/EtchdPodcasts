@@ -38,7 +38,7 @@ export type Booking = {
 export const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 export const placements = ["Pre-roll", "Mid-roll", "Post-roll", "Guest spot", "Bundle"] as const;
 export function isHlsAudio(episode: Pick<Episode, "audio" | "audioKind">) {
-  return episode.audioKind === "hls" || /\.m3u8(?:[?#]|$)/i.test(episode.audio);
+  return episode.audioKind === "hls" || /\.m3u8$/i.test(episode.audio.split(/[?#]/, 1)[0]);
 }
 export const money = (amount: number) => new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: amount % 100 ? 2 : 0,

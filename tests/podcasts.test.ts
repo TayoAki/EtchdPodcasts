@@ -130,11 +130,13 @@ test("uses audio enclosures before other enclosure types and imports publisher c
     <item><title>First episode</title><enclosure url="/art.png" type="image/png"/>
     <enclosure url="/episode.mp3" type="audio/mpeg"/></item>
     <item><title>Artwork only</title><enclosure url="/image" type="image/png"/><enclosure url="/fallback.webp?width=600"/></item>
-    <item><title>Untyped audio</title><enclosure url="/audio-without-extension"/></item></channel></rss>`, "https://publisher.example.org/rss");
+    <item><title>Untyped audio</title><enclosure url="/audio-without-extension"/></item>
+    <item><title>HLS audio</title><enclosure url="/stream.m3u8" type="application/vnd.apple.mpegurl"/></item></channel></rss>`, "https://publisher.example.org/rss");
   assert.deepEqual(feed.categories, ["Education", "Self-Improvement"]);
   assert.equal(feed.episodes[0].audio, "https://publisher.example.org/episode.mp3");
   assert.equal(feed.episodes[1].audio, "");
   assert.equal(feed.episodes[2].audio, "https://publisher.example.org/audio-without-extension");
+  assert.equal(feed.episodes[3].audio, "https://publisher.example.org/stream.m3u8");
 });
 
 test("searches and pages the catalog while returning only public listening fields", () => {

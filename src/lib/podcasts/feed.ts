@@ -23,7 +23,7 @@ function enclosureAudio(input: unknown, feedUrl: string) {
   const typed = choices.find(({ type }) => type.startsWith("audio/"));
   if (typed) return typed.url;
   const fallback = choices.find(({ type, url }) =>
-    (!type || type.startsWith("video/") || ["application/octet-stream", "application/ogg"].includes(type))
+    (!type || type.startsWith("video/") || ["application/octet-stream", "application/ogg", "application/vnd.apple.mpegurl", "application/x-mpegurl"].includes(type))
       && !/\.(?:apng|avif|gif|ico|jpe?g|png|svg|webp)$/i.test(new URL(url).pathname));
   return fallback?.url ?? "";
 }

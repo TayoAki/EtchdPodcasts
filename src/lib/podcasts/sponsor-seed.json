@@ -1,0 +1,252 @@
+[
+  {
+    "id": "1440",
+    "name": "1440",
+    "category": "News & media",
+    "description": "A daily news digest for readers who follow current events.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Newsletter",
+        "publisher": "Daily Dose of Hope",
+        "note": "The issue “Hope and GLP-1s” credits 1440 as its sponsor.",
+        "url": "https://daily-dose-of-hope.kit.com/posts/hope-and-glp-1s-1"
+      }
+    ],
+    "contact": {
+      "kind": "Partnership email",
+      "label": "Partner inquiries",
+      "target": "mailto:partners@join1440.com",
+      "source": "https://join1440.com/contact"
+    }
+  },
+  {
+    "id": "ag1",
+    "name": "AG1",
+    "category": "Health & wellness",
+    "description": "A daily greens supplement featured on health and long-form interview shows.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Huberman Lab",
+        "note": "The show lists AG1 on its sponsor page.",
+        "url": "https://www.hubermanlab.com/sponsors"
+      },
+      {
+        "format": "Podcast",
+        "publisher": "Lex Fridman Podcast",
+        "note": "The Marc Andreessen episode includes an AG1 sponsor offer.",
+        "url": "https://lexfridman.com/marc-andreessen/"
+      }
+    ],
+    "contact": {
+      "kind": "Affiliate program",
+      "label": "Affiliate program questions",
+      "target": "mailto:vip.team@drinkAG1.com",
+      "source": "https://drinkag1.com/affiliate-terms"
+    }
+  },
+  {
+    "id": "beehiiv",
+    "name": "beehiiv",
+    "category": "Creator software",
+    "description": "Newsletter publishing and advertising tools for creators.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Newsletter",
+        "publisher": "The Weekly Bev",
+        "note": "The 29th edition names beehiiv as the issue sponsor.",
+        "url": "https://the-weekly-bev.beehiiv.com/p/the-weekly-bev-29th-edition"
+      }
+    ],
+    "contact": {
+      "kind": "Affiliate program",
+      "label": "Referral partner program",
+      "target": "https://www.beehiiv.com/partners",
+      "source": "https://www.beehiiv.com/partners"
+    }
+  },
+  {
+    "id": "betterhelp",
+    "name": "BetterHelp",
+    "category": "Health & wellness",
+    "description": "An online therapy service with podcast sponsorships.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Huberman Lab",
+        "note": "The publisher lists BetterHelp among its podcast sponsors.",
+        "url": "https://www.hubermanlab.com/sponsors"
+      }
+    ],
+    "contact": null
+  },
+  {
+    "id": "deleteme",
+    "name": "DeleteMe",
+    "category": "Digital privacy",
+    "description": "A personal data removal service for people concerned about online privacy.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Newsletter",
+        "publisher": "Emily in Your Phone",
+        "note": "Emily Amick discloses DeleteMe’s sponsorship at the start of her June 2025 issue.",
+        "url": "https://emilyinyourphone.substack.com/p/i-deleted-myself-from-the-internet"
+      }
+    ],
+    "contact": {
+      "kind": "Creator application",
+      "label": "Creator partnership application",
+      "target": "https://joindeleteme.com/influencers/",
+      "source": "https://joindeleteme.com/influencers/"
+    }
+  },
+  {
+    "id": "expressvpn",
+    "name": "ExpressVPN",
+    "category": "Digital privacy",
+    "description": "A VPN provider with host-read offers on technology podcasts.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Lex Fridman Podcast",
+        "note": "The Marc Andreessen episode lists ExpressVPN and its listener offer.",
+        "url": "https://lexfridman.com/marc-andreessen/"
+      }
+    ],
+    "contact": {
+      "kind": "Partnership email",
+      "label": "Influencer partnerships",
+      "target": "mailto:influencers@expressvpn.com",
+      "source": "https://www.expressvpn.com/influencers"
+    }
+  },
+  {
+    "id": "freshbooks",
+    "name": "FreshBooks",
+    "category": "Finance & business",
+    "description": "Accounting software for freelancers and small businesses.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Afford Anything",
+        "note": "The publisher includes FreshBooks among its favorite show sponsors.",
+        "url": "https://affordanything.com/contact/"
+      }
+    ],
+    "contact": {
+      "kind": "Affiliate program",
+      "label": "Affiliate application",
+      "target": "https://www.freshbooks.com/affiliate-program",
+      "source": "https://www.freshbooks.com/affiliate-program"
+    }
+  },
+  {
+    "id": "lmnt",
+    "name": "LMNT",
+    "category": "Health & wellness",
+    "description": "An electrolyte drink mix promoted on science and interview podcasts.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Huberman Lab",
+        "note": "The show lists LMNT and a listener offer.",
+        "url": "https://www.hubermanlab.com/sponsors"
+      },
+      {
+        "format": "Podcast",
+        "publisher": "Lex Fridman Podcast",
+        "note": "The sponsor listing includes an LMNT sample-pack offer.",
+        "url": "https://lexfridman.com/sponsors/"
+      }
+    ],
+    "contact": {
+      "kind": "General inbox",
+      "label": "General inquiries",
+      "target": "mailto:hello@drinklmnt.com",
+      "source": "https://drinklmnt.com/pages/contact-us"
+    }
+  },
+  {
+    "id": "monarch-money",
+    "name": "Monarch Money",
+    "category": "Finance & business",
+    "description": "Personal finance software for budgeting and tracking household accounts.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Catching Up to FI",
+        "note": "The Financial Influencer Network documents weekly host-read ads on the financial independence podcast.",
+        "url": "https://blog.financialinfluencernetwork.com/authentic-creator-partnerships-monarch-money-case-study/"
+      },
+      {
+        "format": "Video",
+        "publisher": "Catching Up to FI",
+        "note": "The campaign also placed host reads on the show’s YouTube channel.",
+        "url": "https://blog.financialinfluencernetwork.com/authentic-creator-partnerships-monarch-money-case-study/"
+      }
+    ],
+    "contact": {
+      "kind": "Creator application",
+      "label": "Partnership inquiry form",
+      "target": "https://monarchmoney.qualtrics.com/jfe/form/SV_3FbqJ9e4CBRDd5Q",
+      "source": "https://help.monarch.com/hc/en-us/articles/19985735202068-Monarch-FAQs"
+    }
+  },
+  {
+    "id": "nordvpn",
+    "name": "NordVPN",
+    "category": "Digital privacy",
+    "description": "A VPN provider with partnerships across gaming, fiction and video channels.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Lore Party Media",
+        "note": "The fiction and gaming podcast network names NordVPN among its past partners.",
+        "url": "https://loreparty.com/work-with-us/"
+      },
+      {
+        "format": "Video",
+        "publisher": "NordVPN creator partnerships",
+        "note": "NordVPN identifies PewDiePie and other YouTube creators as partners.",
+        "url": "https://nordvpn.com/become-a-partner/"
+      }
+    ],
+    "contact": {
+      "kind": "Partnership email",
+      "label": "Business partnerships",
+      "target": "mailto:business@nordvpn.com",
+      "source": "https://nordvpn.com/become-a-partner/"
+    }
+  },
+  {
+    "id": "riverside",
+    "name": "Riverside",
+    "category": "Creator software",
+    "description": "A recording and editing platform for audio and video creators.",
+    "checked": "2026-11-30",
+    "placements": [
+      {
+        "format": "Podcast",
+        "publisher": "Podnews Weekly Review",
+        "note": "The episode credits Riverside as a sponsor of its discussion of dynamic ads and podcast networks.",
+        "url": "https://weekly.podnews.net/1538779/episodes/8904349-dynamic-ads-and-podcast-networks-rachel-corbett-co-hosts-mignon-fogarty-is-our-guest"
+      }
+    ],
+    "contact": {
+      "kind": "Creator application",
+      "label": "Creator partnership program",
+      "target": "https://riverside.com/creator-partnerships",
+      "source": "https://riverside.com/creator-partnerships"
+    }
+  }
+]

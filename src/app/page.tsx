@@ -74,7 +74,7 @@ export default function Home() {
         </article>)}</div>
         <p className="price-note">Stripe processing applies on both plans.</p>
       </div></section>
-      <footer className="site-width site-footer"><Brand/><span>For independent podcasts.</span><Link href="/podcasts/studio">Creator Studio <ArrowUpRight size={15}/></Link></footer>
+      <footer className="site-width site-footer"><Brand/><Link href="/podcasts/sponsors">Sponsor network</Link><Link href="/podcasts/studio">Creator Studio <ArrowUpRight size={15}/></Link></footer>
     </main>
   </>;
 }

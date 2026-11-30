@@ -11,6 +11,7 @@ import { db } from "../src/lib/podcasts/db";
 import { blogPaths, createArticleDraft, hasArticles, readBlog, saveArticle } from "../src/lib/podcasts/blog";
 import { articleCopy } from "../src/lib/podcasts/article-copy";
 import { articleEvidence } from "../src/lib/podcasts/article-evidence";
+import { sponsorNetwork } from "../src/lib/podcasts/sponsor-network";
 import { demoShow } from "../src/lib/podcasts/demo";
 import { episodePage } from "../src/lib/podcasts/catalog";
 import { podcastEvidence, resolvePodcastReply } from "../src/lib/podcasts/chat";
@@ -45,6 +46,27 @@ before(async () => {
     [slug, "https://example.org/rss", JSON.stringify(feed), owner, JSON.stringify(settings)]);
 });
 after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
+
+test("sponsor discovery combines placement, category and contact filters and keeps brand contact data behind a session", async () => {
+  const filters = { q: "daily dose", format: "Newsletter", category: "News & media", route: "Partnership email" };
+  const publicPage = await sponsorNetwork(filters, "invalid");
+  assert.equal(publicPage.signedIn, false);
+  assert.deepEqual(publicPage.brands.map((b) => b.name), ["1440"]);
+  assert.match(publicPage.brands[0].placements[0].url, /daily-dose-of-hope/);
+  assert.match(publicPage.brands[0].checked, /^\d{4}-\d{2}-\d{2}$/);
+  assert.doesNotMatch(JSON.stringify(publicPage), /mailto:|partners@|join1440.com\/contact/);
+  assert.equal((await sponsorNetwork({ ...filters, format: "Podcast" })).count, 0);
+  const result = await startLogin(new Request("https://example.org"), "network@example.org", undefined, false, undefined, "sponsors");
+  const link = new URL(result.preview!, "https://example.org");
+  assert.equal(link.searchParams.get("destination"), "sponsors");
+  const { session } = await consumeLogin(link.searchParams.get("token")!);
+  const signed = await sponsorNetwork(filters, session);
+  assert.equal(signed.brands[0].contact?.target, "mailto:partners@join1440.com");
+  assert.equal(signed.brands[0].contact?.source, "https://join1440.com/contact");
+  assert.equal((await sponsorNetwork({ q: "BetterHelp" }, session)).brands[0].contact, undefined);
+  await signOut(session);
+  assert.equal((await sponsorNetwork(filters, session)).brands[0].contact, undefined);
+});
 
 test("the Adulting blog covers the full catalog and keeps distinct article paths with playable citations", async () => {
   const blog = await readBlog(ADULTING_DEMO_SLUG);

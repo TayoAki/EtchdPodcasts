@@ -47,6 +47,10 @@ For CLI forwarding, use the signing secret it prints for both local webhook vari
 
 ## Listen and search
 
+Creators can open **Find sponsors** in Studio or visit `/podcasts/sponsors`. Each brand has a dated source review and links to documented placements. Anyone can filter by publication, topic, media format, category and contact type. Signing in reveals published business contacts and application links. Affiliate and general inquiries have distinct labels. A past placement does not establish an open buying brief.
+
+The initial catalog is maintained in `src/lib/podcasts/sponsor-seed.json`. Update the source links and review date together. Database initialization imports the records into `etchd_sponsor_brands` and preserves newer dated records. Without a database the demo can display the public catalog.
+
 The **Episodes** tab searches the full imported catalog and plays the publisher's RSS audio. The **AI chat** tab answers questions about an individual show and cites episode notes or transcript excerpts. Audio with a timed transcript can play from the matching passage and stops at the cue end when the transcript supplies one. Audio with notes alone plays from the beginning. To try a timed clip, ask [The Good Signal](/@the-good-signal?tab=ai) how to make a creative habit stick.
 
 ## Connect an AI assistant

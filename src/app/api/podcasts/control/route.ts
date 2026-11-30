@@ -52,7 +52,7 @@ const actions = z.discriminatedUnion("action", [
     role: z.enum(["user", "assistant"]), content: required(2400),
   })).min(1).max(9).refine((items) => items.at(-1)?.role === "user", "Ask a question to continue.") }),
   z.object({ action: z.literal("import"), url: required(2000) }),
-  z.object({ action: z.literal("login"), email, returnSlug: slug.optional() }),
+  z.object({ action: z.literal("login"), email, returnSlug: slug.optional(), destination: z.literal("sponsors").optional() }),
   z.object({ action: z.literal("confirm"), token: required(64) }),
   z.object({ action: z.literal("logout") }),
   z.object({ action: z.literal("claim"), slug }),
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     if (!hasDatabase() && !(input.action === "checkout" || input.action === "hold")) throw new PodcastError("The podcast database is not configured.", 503);
     const raw = request.cookies.get(sessionCookie)?.value;
     if (input.action === "import") return json({ slug: await directoryImport(input.url) });
-    if (input.action === "login") return json(await startLogin(request, input.email, undefined, false, input.returnSlug));
+    if (input.action === "login") return json(await startLogin(request, input.email, undefined, false, input.returnSlug, input.destination));
     if (input.action === "claim") return json(await startClaim(request, input.slug));
     if (input.action === "hold") return json(await holdDates(input.slug, input.packageId, input.dates));
     if (input.action === "release") { await releaseDates(input.slug, input.holdId); return json({ ok: true }); }

@@ -20,7 +20,7 @@ export function CardShell({ icon, title, description, children }: { icon: "rss" 
   </section></main>;
 }
 
-export function AccessForm({ mode, show, token, returnSlug }: { mode: "start" | "login" | "confirm" | "claim"; show?: string; token?: string; returnSlug?: string }) {
+export function AccessForm({ mode, show, token, returnSlug, destination }: { mode: "start" | "login" | "confirm" | "claim"; show?: string; token?: string; returnSlug?: string; destination?: "sponsors" }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -43,10 +43,11 @@ export function AccessForm({ mode, show, token, returnSlug }: { mode: "start" | 
         router.push(publicPath(response.slug));
       } else if (isConfirm) {
         const response = await api<{ slug?: string }>({ action: "confirm", token });
-        router.replace(response.slug ? "/podcasts/studio/" + response.slug : returnSlug ? "/podcasts/claim/" + returnSlug : "/podcasts/studio");
+        const next = destination === "sponsors" ? "/podcasts/sponsors" : "/podcasts/studio";
+        router.replace(response.slug ? "/podcasts/studio/" + response.slug : returnSlug ? "/podcasts/claim/" + returnSlug : next);
         router.refresh();
       } else {
-        const response = await api<{ preview?: string }>(isClaim ? { action: "claim", slug: show } : { action: "login", email: value, returnSlug });
+        const response = await api<{ preview?: string }>(isClaim ? { action: "claim", slug: show } : { action: "login", email: value, returnSlug, destination });
         setPreview(response.preview ?? "");
         setMessage(response.preview ? "Your local sign-in link is ready." : isClaim ? "We sent a claim link to the owner email in the RSS feed." : "Check your inbox for your sign-in link.");
       }

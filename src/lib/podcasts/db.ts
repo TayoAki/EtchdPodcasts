@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Pool, type PoolClient } from "pg";
+import sponsorSeed from "./sponsor-seed.json";
 
 type Values = (string | number | boolean | null)[];
 export type Sql = {
@@ -51,6 +52,11 @@ CREATE TABLE IF NOT EXISTS etchd_mail (
   due timestamptz NOT NULL, sent timestamptz, leased_until timestamptz
 );
 CREATE INDEX IF NOT EXISTS etchd_mail_due_idx ON etchd_mail(due) WHERE sent IS NULL;
+CREATE TABLE IF NOT EXISTS etchd_sponsor_brands (
+  id text PRIMARY KEY, name text NOT NULL, category text NOT NULL, description text NOT NULL,
+  checked date NOT NULL, placements jsonb NOT NULL, contact jsonb
+);
+ALTER TABLE etchd_sponsor_brands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_shows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE etchd_bookings ENABLE ROW LEVEL SECURITY;
@@ -62,6 +68,16 @@ ALTER TABLE etchd_mail ENABLE ROW LEVEL SECURITY;
 
 function pgQuery(client: Pool | PoolClient): Sql {
   return { query: async <T>(command: string, values: Values = []) => (await client.query(command, values)).rows as T[] };
+}
+
+// The dated catalog ships with the app. Preserve any newer, independently reviewed record.
+async function seedSponsors(sql: Sql) {
+  await sql.query(`INSERT INTO etchd_sponsor_brands AS current (id,name,category,description,checked,placements,contact)
+    SELECT id,name,category,description,checked,placements,contact FROM jsonb_to_recordset($1::jsonb)
+      AS seed(id text,name text,category text,description text,checked date,placements jsonb,contact jsonb)
+    ON CONFLICT (id) DO UPDATE SET (name,category,description,checked,placements,contact) =
+      (excluded.name,excluded.category,excluded.description,excluded.checked,excluded.placements,excluded.contact)
+    WHERE current.checked <= excluded.checked AND current IS DISTINCT FROM excluded`, [JSON.stringify(sponsorSeed)]);
 }
 
 async function open(): Promise<Database> {
@@ -76,6 +92,7 @@ async function open(): Promise<Database> {
         await client.query("BEGIN");
         await client.query("SELECT pg_advisory_xact_lock(209487120)");
         await client.query(schema);
+        await seedSponsors(pgQuery(client));
         await client.query("COMMIT");
       } catch (error) {
         await client.query("ROLLBACK");
@@ -105,7 +122,10 @@ async function open(): Promise<Database> {
   if (!directory) throw new Error("EtchdPodcasts database is unconfigured.");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const local = new PGlite(join(directory, "postgres"));
-  await local.exec(schema);
+  await local.transaction(async (tx) => {
+    await tx.exec(schema);
+    await seedSponsors({ query: async <T>(command: string, values: Values = []) => (await tx.query<T>(command, values)).rows });
+  });
   return {
     query: async <T>(command: string, values: Values = []) => (await local.query<T>(command, values)).rows,
     transaction: (fn) => local.transaction((tx) => fn({

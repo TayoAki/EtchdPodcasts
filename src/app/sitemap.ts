@@ -6,7 +6,7 @@ import { blogPath, publicPath } from "@/lib/podcasts/types";
 export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [origin, articles] = await Promise.all([blogOrigin(), blogPaths()]);
-  const paths = new Set(["/", "/podcasts/directory"]);
+  const paths = new Set(["/", "/podcasts/directory", "/podcasts/sponsors"]);
   for (const { slug, path } of articles) {
     paths.add(publicPath(slug));
     paths.add(blogPath(slug));

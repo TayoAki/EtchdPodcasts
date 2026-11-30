@@ -26,7 +26,7 @@ export function StudioHome() {
   return <main className="site-width studio-page">
     <div className="studio-top">
       <div><span className="section-kicker"><LayoutGrid size={16}/> CREATOR STUDIO</span><h1>Your podcasts</h1>{data && <p>{data.email}</p>}</div>
-      <div className="top-actions"><button className="button outline" onClick={async () => {
+      <div className="top-actions"><Link className="button outline" href="/podcasts/sponsors">Find sponsors</Link><button className="button outline" onClick={async () => {
         try { await api({ action: "logout" }); router.replace("/"); router.refresh(); } catch (error) { setError(problem(error)); }
       }}>Sign out</button><Link className="button primary" href="/podcasts/start"><Plus size={18}/> Add podcast</Link></div>
     </div>
@@ -140,7 +140,8 @@ export function Studio({ slug, returning }: { slug: string; returning?: string }
     {!data || !settings ? <><Status text={status?.text} error={status?.error}/>{!status && <p className="muted">Loading this show…</p>}</> : <>
       <div className="studio-top">
         <div className="studio-identity"><Artwork src={data.artwork} title=""/><div><span className="section-kicker">CREATOR STUDIO</span><h1>{data.title}</h1></div></div>
-        <Link className="button outline" href={publicPath(slug)}>View public page <ArrowUpRight size={17}/></Link>
+        <div className="top-actions"><Link className="button outline" href="/podcasts/sponsors">Find sponsors</Link>
+          <Link className="button outline" href={publicPath(slug)}>View public page <ArrowUpRight size={17}/></Link></div>
       </div>
       <nav className="show-tabs" aria-label="Studio sections">
         {([["storefront", "Storefront", LayoutGrid], ["bookings", "Bookings", CalendarDays], ["episodes", "Episodes & AI", AudioLines], ["blog", "Blog", Rss]] as const)

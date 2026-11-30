@@ -1,0 +1,48 @@
+import { downloadPublic } from "./public-http";
+import { parseTranscript } from "./feed";
+import type { Episode, PublicShow } from "./types";
+
+const terms = (query: string) => [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])].slice(0, 12);
+const relevance = (value: string, words: string[]) => words.reduce((score, word) => score + Number(value.toLowerCase().includes(word)), 0);
+function episodeResult(episode: Episode) {
+  return { id: episode.id, title: episode.title, summary: episode.summary, date: episode.published, url: episode.url, audio_url: episode.audio };
+}
+
+export function searchEpisodes(show: PublicShow, query: string, limit: number) {
+  const words = terms(query);
+  return show.episodes.map((episode) => ({
+    episode, score: relevance(episode.title, words) * 3 + relevance(episode.summary, words)
+      + Math.max(0, ...(episode.transcript ?? []).map((segment) => relevance(segment.text, words))),
+  })).filter((match) => !words.length || match.score > 0).sort((a, b) => b.score - a.score)
+    .slice(0, limit).map(({ episode }) => episodeResult(episode));
+}
+
+export async function episodeTranscript(episode: Episode) {
+  if (episode.transcript?.length) return { segments: episode.transcript, source: episode.transcriptSource === "audio" ? "machine transcript" : "publisher transcript" };
+  if (episode.transcriptUrl) {
+    try {
+      const downloaded = await downloadPublic(episode.transcriptUrl, 2_000_000, 5500);
+      const segments = parseTranscript(downloaded.body.toString("utf8"), episode.transcriptKind ?? downloaded.type);
+      if (segments.length) return { segments, source: "publisher transcript" };
+    } catch { /* A publisher may remove or move a transcript independently of the feed. */ }
+  }
+  return { segments: [], source: "" };
+}
+
+export async function searchQuotes(show: PublicShow, query: string, limit: number, episodeId?: string) {
+  const words = terms(query);
+  if (!words.length) return [];
+  const candidates = episodeId ? show.episodes.filter((entry) => entry.id === episodeId) : show.episodes;
+  const remote = new Set(candidates.filter((episode) => !episode.transcript?.length && episode.transcriptUrl).sort((a, b) =>
+    relevance(b.title + " " + b.summary, words) - relevance(a.title + " " + a.summary, words)).slice(0, 6).map(({ id }) => id));
+  const eligible = candidates.filter((episode) => episode.transcript?.length || remote.has(episode.id));
+  const found = await Promise.all(eligible.map(async (episode) => {
+    const { segments, source } = await episodeTranscript(episode);
+    return segments.map((segment) => ({
+      text: segment.text, timestamp_seconds: segment.start ?? null, source, episode: episodeResult(episode),
+      score: relevance(segment.text, words) + (segment.text.toLowerCase().includes(query.toLowerCase()) ? 3 : 0),
+    })).filter((result) => result.score > 0);
+  }));
+  return found.flat().sort((a, b) => b.score - a.score).slice(0, limit)
+    .map(({ text, timestamp_seconds, source, episode }) => ({ text, timestamp_seconds, source, episode }));
+}

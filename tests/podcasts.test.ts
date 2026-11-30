@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import type Stripe from "stripe";
+import { consumeLogin, sessionEmail, signOut, startLogin } from "../src/lib/podcasts/auth";
+import { attachBrief, bookingTotals, markAired, recordCheckout, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
+import { db } from "../src/lib/podcasts/db";
+import { demoShow } from "../src/lib/podcasts/demo";
+import { parseFeed, parseTranscript } from "../src/lib/podcasts/feed";
+import { downloadPublic } from "../src/lib/podcasts/public-http";
+import { searchEpisodes, searchQuotes } from "../src/lib/podcasts/search";
+import { openDates } from "../src/lib/podcasts/store";
+import { scheduledDates, type Feed, type Settings } from "../src/lib/podcasts/types";
+
+let directory: string;
+const owner = "host@example.org";
+const slug = "sample-feed";
+const feed: Feed = { title: "Sample Feed", description: "A show", artwork: "", website: "", apple: "", spotify: "", days: [4], episodes: [] };
+const settings: Settings = {
+  audience: "", days: [4], blackout: [], passProcessing: false, published: true,
+  packages: [{ id: "mid", title: "Mid-roll", description: "Host read", placement: "Mid-roll", price: 15000, seconds: 60, slots: 1, active: true }],
+};
+const brief = { brand: "Indie Co", email: "brand@example.org", script: "Try our weekly planner.", cta: "", notes: "" };
+
+before(async () => {
+  directory = await mkdtemp(join(tmpdir(), "etchd-test-"));
+  delete process.env.ETCHD_DATABASE_URL;
+  delete process.env.STRIPE_SECRET_KEY;
+  delete process.env.RESEND_API_KEY;
+  process.env.ETCHD_LOCAL_DATA_DIR = directory;
+  process.env.ETCHD_LOCAL_MAIL = "1";
+  const sql = await db();
+  await sql.query("INSERT INTO etchd_accounts (email,stripe_account,charges_enabled) VALUES ($1,'acct_example',true)", [owner]);
+  await sql.query("INSERT INTO etchd_shows (slug,rss_url,feed,feed_email,settings,owner_email) VALUES ($1,$2,$3,$4,$5,$4)",
+    [slug, "https://example.org/rss", JSON.stringify(feed), owner, JSON.stringify(settings)]);
+});
+after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
+
+test("parses RSS metadata, feed ownership, episode identity and linked transcripts", () => {
+  const rss = `<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>
+    <title>Coffee &amp; Sound</title><description><![CDATA[<p>We talk audio.</p><a href="https://open.spotify.com/show/a1">Spotify</a>]]></description>
+    <itunes:image href="https://audio.example.org/cover.jpg"/><itunes:owner><itunes:email>HOST@example.org</itunes:email></itunes:owner>
+    <item><title>Welcome</title><pubDate>Thu, 26 Nov 2026 13:00:00 +0000</pubDate><guid>episode-1</guid>
+    <enclosure url="https://audio.example.org/welcome.mp3" /><podcast:transcript url="https://audio.example.org/welcome.vtt" type="text/vtt" /></item>
+    </channel></rss>`;
+  const result = parseFeed(rss, "https://audio.example.org/feed.xml");
+  assert.equal(result.ownerEmail, owner);
+  assert.equal(result.feed.title, "Coffee & Sound");
+  assert.equal(result.feed.artwork, "https://audio.example.org/cover.jpg");
+  assert.equal(result.feed.spotify, "https://open.spotify.com/show/a1");
+  assert.deepEqual(result.feed.days, [4]);
+  assert.equal(result.feed.episodes[0].transcriptKind, "text/vtt");
+  assert.throws(() => parseFeed("<!DOCTYPE rss><rss></rss>", "https://example.org"), /valid podcast RSS/);
+  assert.deepEqual(parseTranscript("WEBVTT\n\n00:00:10.500 --> 00:00:12.000\nHello podcast!\n", "text/vtt"), [{ start: 10.5, text: "Hello podcast!" }]);
+});
+
+test("rejects downloads to non-public hosts", async () => {
+  await assert.rejects(downloadPublic("http://localhost/", 100), /publicly hosted/);
+});
+
+test("matches real source quotes and episode metadata", async () => {
+  const show = demoShow();
+  assert.equal(searchEpisodes(show, "momentum", 1)[0].title, "What founders get wrong about momentum");
+  const [found] = await searchQuotes(show, "doing interesting work", 1);
+  assert.equal(found.timestamp_seconds, 754);
+  assert.match(found.text, /doing interesting work/);
+  assert.equal(found.source, "publisher transcript");
+});
+
+test("applies Free and Pro fees and estimates optional processing", () => {
+  assert.deepEqual(bookingTotals(15000, 2, false, false), { total: 30000, fee: 1200, processing: 0 });
+  assert.deepEqual(bookingTotals(15000, 2, true, false), { total: 30000, fee: 0, processing: 0 });
+  assert.equal(bookingTotals(15000, 2, false, true).processing, 927);
+});
+
+test("keeps blackout dates and held inventory out of availability", () => {
+  const [blackout, held, available] = scheduledDates([4], []);
+  const open = openDates({ ...settings, blackout: [blackout] }, [{ package_id: "mid", dates: [held] }]);
+  assert(!open.mid.includes(blackout));
+  assert(!open.mid.includes(held));
+  assert(open.mid.includes(available));
+});
+
+test("serializes competing holds and records a paid booking only once", async () => {
+  const [date, second] = scheduledDates([4], []);
+  const results = await Promise.allSettled([
+    reserveBooking(slug, "mid", [date, second], brief),
+    reserveBooking(slug, "mid", [date], brief),
+  ]);
+  const wins = results.filter((entry) => entry.status === "fulfilled");
+  assert.equal(wins.length, 1);
+  assert.equal(results.filter((entry) => entry.status === "rejected").length, 1);
+  const { row } = wins[0].value;
+  const session = { id: "cs_example", metadata: { etchd_booking: row.id }, amount_total: row.total,
+    currency: "usd", payment_status: "paid", payment_intent: "pi_example" } as Stripe.Checkout.Session;
+  await recordCheckout(session, "acct_other", "paid");
+  assert.equal((await showBookings(slug)).length, 0);
+  await Promise.all([recordCheckout(session, "acct_example", "paid"), recordCheckout(session, "acct_example", "paid")]);
+  const [booking] = await showBookings(slug);
+  assert.equal(booking.script, brief.script);
+  assert.equal(booking.status, "paid");
+  await markAired(slug, owner, row.id, "https://example.org/new-episode");
+  assert.equal((await showBookings(slug))[0].status, "aired");
+  const mail = await (await db()).query<{ id: string }>("SELECT id FROM etchd_mail WHERE id LIKE $1", [row.id + "%"]);
+  assert.equal(mail.length, 3);
+});
+
+test("magic links are single-use and sessions can be revoked", async () => {
+  const request = new Request("http://localhost:3000");
+  const result = await startLogin(request, owner, undefined, false, slug);
+  const preview = new URL(result.preview!, request.url);
+  assert.equal(preview.searchParams.get("show"), slug);
+  const token = preview.searchParams.get("token")!;
+  const confirmation = await consumeLogin(token);
+  assert.equal(await sessionEmail(confirmation.session), owner);
+  await assert.rejects(consumeLogin(token), /invalid or expired/);
+  await signOut(confirmation.session);
+  assert.equal(await sessionEmail(confirmation.session), null);
+});
+
+test("reserves inventory before the brief, releases abandoned dates, and protects submitted briefs", async () => {
+  const date = scheduledDates([4], []).at(-1)!;
+  const first = await reserveBooking(slug, "mid", [date]);
+  await assert.rejects(reserveBooking(slug, "mid", [date]), /no longer available/);
+  await releaseDates(slug, first.row.id);
+  await assert.rejects(attachBrief(slug, first.row.id, brief), /hold expired/);
+  const second = await reserveBooking(slug, "mid", [date]);
+  assert.equal((await attachBrief(slug, second.row.id, brief)).script, brief.script);
+  await assert.rejects(attachBrief(slug, second.row.id, { ...brief, script: "Changed" }), /already started/);
+  await releaseDates(slug, second.row.id);
+  await assert.rejects(reserveBooking(slug, "mid", [date]), /no longer available/);
+});

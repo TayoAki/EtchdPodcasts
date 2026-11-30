@@ -218,7 +218,13 @@ export async function bookingStatus(slug: string, id: string) {
 
 export async function showBookings(slug: string): Promise<Booking[]> {
   const rows = await (await db()).query<Row>(`
-    SELECT * FROM etchd_bookings WHERE slug = $1 AND status IN ('paid','aired','refunded') ORDER BY created_at DESC LIMIT 200
+    SELECT * FROM (
+      SELECT * FROM etchd_bookings WHERE slug = $1 AND status = 'paid'
+      UNION ALL
+      (SELECT * FROM etchd_bookings WHERE slug = $1 AND status IN ('aired','refunded')
+        ORDER BY created_at DESC, id DESC LIMIT 200)
+    ) AS studio_bookings
+    ORDER BY created_at DESC, id DESC
   `, [slug]);
   return rows.map((row) => ({
     id: row.id, slug, packageTitle: row.package_title, dates: row.dates, status: row.status,

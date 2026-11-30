@@ -184,3 +184,19 @@ test("reserves inventory before the brief, releases abandoned dates, and protect
   await releaseDates(slug, second.row.id);
   await assert.rejects(reserveBooking(slug, "mid", [date]), /no longer available/);
 });
+
+test("keeps a paid booking visible behind a full page of newer fulfilled bookings", async () => {
+  const date = scheduledDates([4], []).at(-3)!;
+  const { row } = await reserveBooking(slug, "mid", [date], brief);
+  const sql = await db();
+  await sql.query("UPDATE etchd_bookings SET status = 'paid', created_at = now() - interval '1 day' WHERE id = $1", [row.id]);
+  await sql.query(`
+    INSERT INTO etchd_bookings
+      (id,slug,package_id,package_title,dates,brand,email,script,cta,notes,total,fee,processing,owner_email,stripe_account,status,expires_at)
+    SELECT 'fulfilled-' || n,slug,package_id,package_title,dates,brand,email,script,cta,notes,total,fee,processing,owner_email,stripe_account,'aired',expires_at
+    FROM etchd_bookings CROSS JOIN generate_series(1, 201) AS n WHERE id = $1
+  `, [row.id]);
+  const bookings = await showBookings(slug);
+  assert.equal(bookings.filter(({ status }) => status !== "paid").length, 200);
+  assert.equal(bookings.find(({ id }) => id === row.id)?.status, "paid");
+});

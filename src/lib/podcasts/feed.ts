@@ -70,6 +70,7 @@ function guestNotes(description: string): PersonCredit[] {
 
 function episodeSeason(rss: Element, channel: Element, item: Element): EpisodeSeason | undefined {
   const podcast = "https://podcastindex.org/namespace/1.0";
+  const podcastAlias = "https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md";
   const itunes = "http://www.itunes.com/dtds/podcast-1.0.dtd";
   const tags = Object.entries(item).flatMap(([key, value]) => {
     const match = /^(?:(.+):)?season$/.exec(key);
@@ -81,7 +82,9 @@ function episodeSeason(rss: Element, channel: Element, item: Element): EpisodeSe
       tag, namespace: obj(tag)[declaration] ?? item[declaration] ?? channel[declaration] ?? rss[declaration] ?? legacy,
     }));
   });
-  for (const { tag } of [...tags.filter(({ namespace }) => namespace === podcast), ...tags.filter(({ namespace }) => namespace === itunes)]) {
+  const podcastTags = tags.filter(({ namespace }) => namespace === podcast || namespace === podcastAlias);
+  const itunesTags = tags.filter(({ namespace }) => namespace === itunes);
+  for (const { tag } of [...podcastTags, ...itunesTags]) {
     const value = string(tag).trim();
     const number = Number(value);
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(number) || number < 1) continue;

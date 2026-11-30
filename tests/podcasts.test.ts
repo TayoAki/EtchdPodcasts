@@ -234,15 +234,17 @@ test("preserves a stable named season across pages and distinguishes inferred to
 });
 
 test("resolves season namespaces by scope and prefers Podcasting 2.0", () => {
-  const { feed } = parseFeed(`<rss xmlns:p="https://podcastindex.org/namespace/1.0" xmlns:podcast="urn:unrelated">
+  const { feed } = parseFeed(`<rss xmlns:p="https://podcastindex.org/namespace/1.0" xmlns:podcast="urn:unrelated"
+    xmlns:legacy="https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md">
     <channel xmlns:apple="http://www.itunes.com/dtds/podcast-1.0.dtd"><title>Publisher</title>
       <item><title>Both</title><apple:season>3</apple:season><p:season name="On location">2</p:season></item>
       <item xmlns:p="urn:unrelated"><title>Apple</title><p:season>4</p:season><apple:season>2</apple:season></item>
       <item><title>Other</title><podcast:season>4</podcast:season></item>
       <item><title>Local</title><season xmlns="https://podcastindex.org/namespace/1.0">5</season></item>
+      <item><title>Alias</title><apple:season>3</apple:season><legacy:season name="The road">6</legacy:season></item>
     </channel></rss>`, "https://publisher.example.org/rss");
   assert.deepEqual(feed.episodes.map(({ season }) => [season?.number, season?.label]), [
-    [2, "On location"], [2, undefined], [undefined, undefined], [5, undefined],
+    [2, "On location"], [2, undefined], [undefined, undefined], [5, undefined], [6, "The road"],
   ]);
 });
 

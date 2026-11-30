@@ -23,6 +23,7 @@ const slug = z.string().regex(/^[a-z0-9-]{2,60}$/);
 const id = z.string().min(1).max(80).regex(/^[a-zA-Z0-9_-]+$/);
 const date = z.iso.date();
 const revision = z.number().int().positive();
+const articlePath = z.string().min(1).max(150).regex(/^[a-zA-Z0-9_-]+$/);
 const email = z.string().trim().max(254).email().transform((input) => input.toLowerCase());
 const required = (max: number) => z.string().trim().min(1, "Complete all required fields.").max(max);
 const optional = (max: number) => z.string().trim().max(max).default("");
@@ -42,10 +43,10 @@ const brief = z.object({ brand: required(140), email, script: required(6000), ct
 
 const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("draft-article"), slug, episodeId: id }),
-  z.object({ action: z.literal("publish-article"), slug, episodeId: id, copy: articleCopy, revision }),
-  z.object({ action: z.literal("save-article"), slug, episodeId: id, copy: articleCopy, revision }),
-  z.object({ action: z.literal("open-article"), slug, episodeId: id }),
-  z.object({ action: z.literal("withdraw-article"), slug, episodeId: id, revision }),
+  z.object({ action: z.literal("publish-article"), slug, path: articlePath, copy: articleCopy, revision }),
+  z.object({ action: z.literal("save-article"), slug, path: articlePath, copy: articleCopy, revision }),
+  z.object({ action: z.literal("open-article"), slug, path: articlePath }),
+  z.object({ action: z.literal("withdraw-article"), slug, path: articlePath, revision }),
   z.object({ action: z.literal("chat"), slug, messages: z.array(z.object({
     role: z.enum(["user", "assistant"]), content: required(2400),
   })).min(1).max(9).refine((items) => items.at(-1)?.role === "user", "Ask a question to continue.") }),
@@ -136,16 +137,16 @@ export async function POST(request: NextRequest) {
         return json({ ...draft, copy, notes: episode.summary });
       }
       case "open-article": {
-        const [draft] = await (await db()).query("SELECT copy,notes,path,revision FROM etchd_articles WHERE slug=$1 AND episode_id=$2 AND published IS NULL", [input.slug, input.episodeId]);
+        const [draft] = await (await db()).query("SELECT copy,notes,path,revision FROM etchd_articles WHERE slug=$1 AND path=$2 AND published IS NULL", [input.slug, input.path]);
         if (!draft) throw new PodcastError("Draft unavailable.", 404);
         return json(draft);
       }
       case "save-article":
-      case "publish-article": return json(await saveArticle(input.slug, input.episodeId, input.copy, input.action === "publish-article", input.revision));
+      case "publish-article": return json(await saveArticle(input.slug, input.path, input.copy, input.action === "publish-article", input.revision));
       case "withdraw-article": {
         const [draft] = await (await db()).query(`UPDATE etchd_articles SET published=NULL, revision=revision+1
-          WHERE slug=$1 AND episode_id=$2 AND revision=$3 AND published IS NOT NULL RETURNING revision`,
-        [input.slug, input.episodeId, input.revision]);
+          WHERE slug=$1 AND path=$2 AND revision=$3 AND published IS NOT NULL RETURNING revision`,
+        [input.slug, input.path, input.revision]);
         if (!draft) throw new PodcastError("This article changed. Refresh the blog editor.", 409);
         return json(draft);
       }

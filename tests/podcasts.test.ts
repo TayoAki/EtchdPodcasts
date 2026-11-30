@@ -76,19 +76,19 @@ test("only published owner drafts appear on the blog and in the sitemap, at a st
   assert.equal(await readBlog(slug), null);
   assert.equal((await blogPaths()).some((row) => row.slug === slug), false);
   const edited = { ...copy, title: "Reviewed by the owner" };
-  const saved = await saveArticle(slug, episode.id, edited, false, revision);
+  const saved = await saveArticle(slug, path, edited, false, revision);
   for (const publish of [false, true]) {
-    await assert.rejects(saveArticle(slug, episode.id, copy, publish, revision), /article changed/);
+    await assert.rejects(saveArticle(slug, path, copy, publish, revision), /article changed/);
   }
-  const live = await saveArticle(slug, episode.id, edited, true, saved.revision);
+  const live = await saveArticle(slug, path, edited, true, saved.revision);
   assert.equal(live.path, path);
   assert.equal((await readBlog(slug))!.articles[0].title, edited.title);
   assert.equal(await hasArticles(slug), true);
   assert.ok((await blogPaths()).some((row) => row.slug === slug && row.path === path));
-  await assert.rejects(saveArticle(slug, episode.id, copy, true, live.revision));
+  await assert.rejects(saveArticle(slug, path, copy, true, live.revision));
   await (await db()).query("UPDATE etchd_articles SET published=NULL WHERE slug=$1", [slug]);
   assert.equal(await readBlog(slug), null);
-  assert.equal((await saveArticle(slug, episode.id, edited, true, live.revision)).path, path);
+  assert.equal((await saveArticle(slug, path, edited, true, live.revision)).path, path);
 });
 
 test("parses RSS metadata, feed ownership, episode identity and linked transcripts", () => {
@@ -177,7 +177,10 @@ test("RSS title corrections keep an article associated with its episode and pres
   await refreshFeed(show, owner, async () => ({ ...corrected, url }));
   await assert.rejects(createArticleDraft(show, owner, before, copy), /episode changed/);
   await assert.rejects(createArticleDraft(show, owner, after, copy), /already exists/);
-  assert.equal((await saveArticle(show, after.id, copy, true, draft.revision)).path, draft.path);
+  const edits = { ...copy, title: "Edited while RSS was syncing" };
+  const saved = await saveArticle(show, draft.path, edits, false, draft.revision);
+  assert.equal((await saveArticle(show, draft.path, edits, true, saved.revision)).path, draft.path);
+  assert.equal((await readBlog(show))!.articles[0].title, edits.title);
   assert.equal((await readBlog(show))!.articles[0].sources[0].id, after.id);
 });
 
@@ -195,7 +198,7 @@ test("articles stay with their release when a feed reuses both the page and audi
   const copy = articleCopy.parse((await readBlog(ADULTING_DEMO_SLUG))!.articles[0]);
   const original = first.feed.episodes[0];
   const draft = await createArticleDraft(show, owner, original, copy);
-  await saveArticle(show, original.id, copy, true, draft.revision);
+  await saveArticle(show, draft.path, copy, true, draft.revision);
   await refreshFeed(show, owner, async () => ({ ...second, url }));
   const [citation] = (await readBlog(show))!.articles[0].sources;
   assert.equal(citation.id, original.id);
@@ -232,7 +235,7 @@ test("blog citations follow RSS audio and publisher moves while retaining the re
   // The writer can finish after an RSS refresh that kept the GUID.
   await refreshFeed(show, owner, async () => ({ ...moved, url }));
   const draft = await createArticleDraft(show, owner, episode, copy);
-  await saveArticle(show, episode.id, copy, true, draft.revision);
+  await saveArticle(show, draft.path, copy, true, draft.revision);
   const source = (await readBlog(show))!.articles[0].sources[0];
   assert.equal(source.audioKind, "hls");
   assert.equal(source.audio, "https://publisher.example.org/stream.m3u8");

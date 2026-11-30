@@ -149,7 +149,7 @@ export function Studio({ slug, returning }: { slug: string; returning?: string }
       </nav>
       <Status text={status?.text} error={status?.error}/>
       <div hidden={section !== "blog"}><ArticleEditor slug={slug} episodes={data.episodes} published={data.articles}
-        onChange={(articles) => setData((current) => current && { ...current, articles })}/></div>
+        onChange={(update) => setData((current) => current && { ...current, articles: update(current.articles) })}/></div>
       {section === "storefront" && <div className="store-columns">
         <form className="store-main" onSubmit={save}>
           <section className="panel field-grid"><div className="panel-heading"><h2>Podcast details & schedule</h2><p>Set the dates and audience details sponsors will see.</p></div>

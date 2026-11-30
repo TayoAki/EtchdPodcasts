@@ -47,10 +47,10 @@ export async function createArticleDraft(slug: string, owner: string, episode: E
   });
 }
 
-export async function saveArticle(slug: string, episodeId: string, copy: ArticleCopy, publish: boolean, revision: number) {
+export async function saveArticle(slug: string, path: string, copy: ArticleCopy, publish: boolean, revision: number) {
   const result = await (await db()).query<{ path: string; revision: number }>(`UPDATE etchd_articles SET copy=$3, revision=revision+1,
-    published=CASE WHEN $4 THEN CURRENT_DATE ELSE NULL END WHERE slug=$1 AND episode_id=$2 AND published IS NULL AND revision=$5
-    RETURNING path, revision`, [slug, episodeId, JSON.stringify(copy), publish, revision]);
+    published=CASE WHEN $4 THEN CURRENT_DATE ELSE NULL END WHERE slug=$1 AND path=$2 AND published IS NULL AND revision=$5
+    RETURNING path, revision`, [slug, path, JSON.stringify(copy), publish, revision]);
   if (!result.length) throw new PodcastError("This article changed. Copy any edits you want to keep, then reopen the latest draft.", 409);
   return result[0];
 }

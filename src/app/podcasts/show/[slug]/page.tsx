@@ -4,6 +4,7 @@ import { Storefront } from "@/components/Storefront";
 import { browserShow, publicShow } from "@/lib/podcasts/store";
 import { episodePage, episodePageSize } from "@/lib/podcasts/catalog";
 import { podcastGraph } from "@/lib/podcasts/graph";
+import { hasArticles } from "@/lib/podcasts/blog";
 
 type Context = { params: Promise<{ slug: string }>; searchParams: Promise<{ checkout?: string; booking?: string; tab?: string }> };
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ export default async function Show({ params, searchParams }: Context) {
   const found = await publicShow(slug);
   if (!found) notFound();
   const firstPlayable = found.episodes.find((episode) => episode.audio);
-  return <Storefront key={slug} initial={browserShow(found)} episodes={episodePage(found.episodes)}
+  return <Storefront key={slug} initial={browserShow(found)} episodes={episodePage(found.episodes)} hasBlog={await hasArticles(slug)}
     graph={podcastGraph(found, episodePageSize, 0, found.rssUrl ?? found.sampleRss)}
     firstPlayable={firstPlayable && episodePage([firstPlayable]).episodes[0]} tab={query.tab} checkout={query.checkout} booking={query.booking}/>;
 }

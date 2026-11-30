@@ -59,6 +59,7 @@ export function scheduledDates(days: number[], blackout: string[], now = new Dat
 export function publicPath(slug: string) {
   return "/@" + slug;
 }
+export const blogPath = (slug: string, article?: string) => publicPath(slug) + "/blog" + (article ? "/" + article : "");
 export const mcpDirectoryPath = "/api/podcasts/mcp";
 export function mcpShowPath(slug: string) {
   return mcpDirectoryPath + "/" + slug;

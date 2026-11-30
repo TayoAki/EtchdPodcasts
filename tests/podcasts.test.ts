@@ -8,6 +8,8 @@ import { POST as callDirectoryMcp } from "../src/app/api/podcasts/mcp/route";
 import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../src/lib/podcasts/auth";
 import { attachBrief, bookingTotals, holdDates, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings, startCheckout } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
+import { blogPaths, createArticleDraft, hasArticles, readBlog, saveArticle } from "../src/lib/podcasts/blog";
+import { articleCopy } from "../src/lib/podcasts/article-copy";
 import { demoShow } from "../src/lib/podcasts/demo";
 import { episodePage } from "../src/lib/podcasts/catalog";
 import { podcastEvidence, resolvePodcastReply } from "../src/lib/podcasts/chat";
@@ -42,6 +44,47 @@ before(async () => {
     [slug, "https://example.org/rss", JSON.stringify(feed), owner, JSON.stringify(settings)]);
 });
 after(async () => { if (directory) await rm(directory, { recursive: true, force: true }); });
+
+test("the Adulting blog covers the full catalog and keeps distinct article paths with playable citations", async () => {
+  const blog = await readBlog(ADULTING_DEMO_SLUG);
+  assert.ok(blog);
+  assert.equal(blog.articles.length, 36);
+  assert.equal(new Set(blog.articles.map(({ path }) => path)).size, blog.articles.length);
+  const cited = new Set<string>();
+  for (const post of blog.articles) {
+    assert.ok(articleCopy.safeParse(post).success);
+    assert.ok(post.sources.length);
+    for (const episode of post.sources) {
+      cited.add(episode.id);
+      assert.match(episode.url, /^https:\/\//);
+      assert.match(episode.audio, /^https:\/\//);
+    }
+  }
+  assert.deepEqual(cited, new Set(demoShow(ADULTING_DEMO_SLUG).episodes.map(({ id }) => id)));
+  assert.equal(await readBlog("the-good-signal"), null);
+});
+
+test("only published owner drafts appear on the blog and in the sitemap, at a stable URL", async () => {
+  const post = (await readBlog(ADULTING_DEMO_SLUG))!.articles[0];
+  const copy = articleCopy.parse(post);
+  const episode = { ...post.sources[0], published: "", summary: "Episode notes" };
+  await assert.rejects(createArticleDraft(slug, "another@example.org", episode, copy));
+  const path = await createArticleDraft(slug, owner, episode, copy);
+  await assert.rejects(createArticleDraft(slug, owner, episode, copy));
+  assert.equal(await hasArticles(slug), false);
+  assert.equal(await readBlog(slug), null);
+  assert.equal((await blogPaths()).some((row) => row.slug === slug), false);
+  assert.equal(await saveArticle(slug, episode.id, copy, false), path);
+  const edited = { ...copy, title: "Reviewed by the owner" };
+  assert.equal(await saveArticle(slug, episode.id, edited, true), path);
+  assert.equal((await readBlog(slug))!.articles[0].title, edited.title);
+  assert.equal(await hasArticles(slug), true);
+  assert.ok((await blogPaths()).some((row) => row.slug === slug && row.path === path));
+  await assert.rejects(saveArticle(slug, episode.id, copy, true));
+  await (await db()).query("UPDATE etchd_articles SET published=NULL WHERE slug=$1", [slug]);
+  assert.equal(await readBlog(slug), null);
+  assert.equal(await saveArticle(slug, episode.id, edited, true), path);
+});
 
 test("parses RSS metadata, feed ownership, episode identity and linked transcripts", () => {
   const rss = `<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>

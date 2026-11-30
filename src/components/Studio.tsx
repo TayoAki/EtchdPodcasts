@@ -8,11 +8,13 @@ import { api, problem } from "@/lib/podcasts/client";
 import { DAYS, dateLabel, money, placements, publicPath, type Booking, type Package, type Settings } from "@/lib/podcasts/types";
 import { Artwork } from "./Artwork";
 import { Status } from "./Access";
+import { ArticleEditor, type StudioArticle } from "./ArticleEditor";
 
 type Homes = { email: string; admin: boolean; shows: { slug: string; title: string; artwork: string }[] };
 type StudioData = {
   slug: string; title: string; artwork: string; rss: string; settings: Settings;
   stripeConnected: boolean; payments: boolean; pro: boolean; billing: boolean; bookings: Booking[];
+  articles: StudioArticle[];
   episodes: { id: string; title: string; published: string; audio: boolean; transcribed: boolean; transcriptionSupported: boolean }[];
 };
 
@@ -79,7 +81,7 @@ function Directory() {
 export function Studio({ slug, returning }: { slug: string; returning?: string }) {
   const [data, setData] = useState<StudioData | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [section, setSection] = useState<"storefront" | "bookings" | "episodes">("storefront");
+  const [section, setSection] = useState<"storefront" | "bookings" | "episodes" | "blog">("storefront");
   const [status, setStatus] = useState<{ text: string; error?: boolean }>();
   const [busy, setBusy] = useState("");
   const [blackout, setBlackout] = useState("");
@@ -141,11 +143,13 @@ export function Studio({ slug, returning }: { slug: string; returning?: string }
         <Link className="button outline" href={publicPath(slug)}>View public page <ArrowUpRight size={17}/></Link>
       </div>
       <nav className="show-tabs" aria-label="Studio sections">
-        {([["storefront", "Storefront", LayoutGrid], ["bookings", "Bookings", CalendarDays], ["episodes", "Episodes & AI", AudioLines]] as const)
+        {([["storefront", "Storefront", LayoutGrid], ["bookings", "Bookings", CalendarDays], ["episodes", "Episodes & AI", AudioLines], ["blog", "Blog", Rss]] as const)
           .map(([tag, label, Icon]) => <button type="button" key={tag} className={section === tag ? "current" : ""} aria-pressed={section === tag}
             onClick={() => { setSection(tag); setStatus(undefined); }}><Icon size={18}/>{label}</button>)}
       </nav>
       <Status text={status?.text} error={status?.error}/>
+      <div hidden={section !== "blog"}><ArticleEditor slug={slug} episodes={data.episodes} published={data.articles}
+        onChange={(articles) => setData((current) => current && { ...current, articles })}/></div>
       {section === "storefront" && <div className="store-columns">
         <form className="store-main" onSubmit={save}>
           <section className="panel field-grid"><div className="panel-heading"><h2>Podcast details & schedule</h2><p>Set the dates and audience details sponsors will see.</p></div>

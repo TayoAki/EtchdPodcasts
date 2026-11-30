@@ -10,7 +10,7 @@ import { McpConnector } from "./McpConnector";
 import { EpisodeLibrary } from "./EpisodeLibrary";
 import { PodcastChat, audioTime } from "./PodcastChat";
 import { api, problem } from "@/lib/podcasts/client";
-import { DEMO_SLUG, dateLabel, estimatedProcessing, isHlsAudio, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
+import { DEMO_SLUG, blogPath, dateLabel, estimatedProcessing, isHlsAudio, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
 import type { EpisodePage, ListeningEpisode } from "@/lib/podcasts/catalog";
 import type { PodcastGraph as Graph } from "@/lib/podcasts/graph";
 import type { AudioClip } from "@/lib/podcasts/chat";
@@ -49,7 +49,8 @@ function Calendar({ available, dates, toggle, locked }: { available: string[]; d
   </div>;
 }
 
-export function Storefront({ initial, episodes, graph, firstPlayable, tab, checkout, booking }: {
+export function Storefront({ initial, episodes, graph, firstPlayable, tab, checkout, booking, hasBlog }: {
+  hasBlog: boolean;
   initial: PublicShow; episodes: EpisodePage; graph: Graph; firstPlayable?: ListeningEpisode; tab?: string; checkout?: string; booking?: string;
 }) {
   const [show, setShow] = useState(initial);
@@ -215,6 +216,7 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
       <nav className="show-tabs" aria-label="Podcast sections">
         {([["sponsor", "Sponsor", CalendarDays], ["episodes", "Episodes", ListMusic], ["ai", "AI chat", Sparkles], ["graph", "Graph", Network]] as const)
           .map(([tab, title, Icon]) => <button className={mode === tab ? "current" : ""} type="button" key={tab} aria-pressed={mode === tab} onClick={() => setMode(tab)}><Icon size={18}/>{title}</button>)}
+        {hasBlog && <Link className="blog-nav-link" href={blogPath(show.slug)}>Blog</Link>}
       </nav>
       {mode === "sponsor" && <div className="store-columns">
         <div className="store-main">

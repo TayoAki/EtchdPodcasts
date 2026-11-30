@@ -27,6 +27,12 @@ CREATE TABLE IF NOT EXISTS etchd_bookings (
   status text NOT NULL DEFAULT 'held', expires_at timestamptz NOT NULL, proof text NOT NULL DEFAULT '',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS etchd_articles (
+  slug text NOT NULL REFERENCES etchd_shows(slug) ON DELETE CASCADE, path text NOT NULL, episode_id text NOT NULL,
+  copy jsonb NOT NULL, source jsonb NOT NULL, notes text NOT NULL, published date,
+  PRIMARY KEY (slug, path), UNIQUE (slug, episode_id)
+);
+ALTER TABLE etchd_articles ENABLE ROW LEVEL SECURITY;
 CREATE INDEX IF NOT EXISTS etchd_bookings_slug_idx ON etchd_bookings(slug, status);
 CREATE TABLE IF NOT EXISTS etchd_payment_state (
   stripe_account text NOT NULL, stripe_intent text NOT NULL, refunded boolean NOT NULL,

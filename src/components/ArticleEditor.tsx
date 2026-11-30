@@ -7,7 +7,7 @@ import { blogPath } from "@/lib/podcasts/types";
 import type { ArticleCopy } from "@/lib/podcasts/article-copy";
 import { Status } from "./Access";
 
-export type StudioArticle = { id: string; path: string; title: string; live: boolean };
+export type StudioArticle = { id: string; path: string; title: string; live: boolean; revision: number };
 
 export function ArticleEditor({ slug, episodes, published, onChange }: {
   slug: string; episodes: { id: string; title: string }[]; published: StudioArticle[]; onChange: (articles: StudioArticle[]) => void;
@@ -15,6 +15,7 @@ export function ArticleEditor({ slug, episodes, published, onChange }: {
   const [selected, setSelected] = useState("");
   const [draft, setDraft] = useState<ArticleCopy>();
   const [notes, setNotes] = useState("");
+  const [draftRevision, setDraftRevision] = useState(0);
   const [busy, setBusy] = useState("");
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const available = episodes.filter((episode) => !published.some((article) => article.id === episode.id));
@@ -22,16 +23,17 @@ export function ArticleEditor({ slug, episodes, published, onChange }: {
     setBusy(action); setFeedback(undefined);
     try {
       if (action === "draft-article" || action === "open-article") {
-        const result = await api<{ copy: ArticleCopy; notes: string; path: string }>({ action, slug, episodeId: id });
-        setDraft(result.copy); setNotes(result.notes); setSelected(id);
-        if (action === "draft-article") onChange([{ id, path: result.path, title: result.copy.title, live: false }, ...published]);
+        const result = await api<{ copy: ArticleCopy; notes: string; path: string; revision: number }>({ action, slug, episodeId: id });
+        setDraft(result.copy); setDraftRevision(result.revision); setNotes(result.notes); setSelected(id);
+        if (action === "draft-article") onChange([{ id, path: result.path, title: result.copy.title, live: false, revision: result.revision }, ...published]);
       } else if ((action === "publish-article" || action === "save-article") && draft) {
-        const { path } = await api<{ path: string }>({ action, slug, episodeId: id, copy: draft });
+        const { path, revision } = await api<{ path: string; revision: number }>({ action, slug, episodeId: id, copy: draft, revision: draftRevision });
         const live = action === "publish-article";
-        onChange(published.map((post) => post.id === id ? { id, path, title: draft.title, live } : post)); setDraft(undefined); setSelected("");
+        onChange(published.map((post) => post.id === id ? { id, path, title: draft.title, live, revision } : post)); setDraft(undefined); setSelected("");
         setFeedback({ text: live ? "Article published." : "Draft saved." });
       } else if (action === "withdraw-article") {
-        await api({ action, slug, episodeId: id }); onChange(published.map((post) => post.id === id ? { ...post, live: false } : post));
+        const { revision } = await api<{ revision: number }>({ action, slug, episodeId: id, revision: published.find((post) => post.id === id)?.revision });
+        onChange(published.map((post) => post.id === id ? { ...post, live: false, revision } : post));
         setFeedback({ text: "Article unpublished and kept as a draft." });
       }
     } catch (error) { setFeedback({ text: problem(error), error: true }); }

@@ -69,21 +69,25 @@ test("only published owner drafts appear on the blog and in the sitemap, at a st
   const copy = articleCopy.parse(post);
   const episode = { ...post.sources[0], published: "", summary: "Episode notes" };
   await assert.rejects(createArticleDraft(slug, "another@example.org", episode, copy));
-  const path = await createArticleDraft(slug, owner, episode, copy);
+  const { path, revision } = await createArticleDraft(slug, owner, episode, copy);
   await assert.rejects(createArticleDraft(slug, owner, episode, copy));
   assert.equal(await hasArticles(slug), false);
   assert.equal(await readBlog(slug), null);
   assert.equal((await blogPaths()).some((row) => row.slug === slug), false);
-  assert.equal(await saveArticle(slug, episode.id, copy, false), path);
   const edited = { ...copy, title: "Reviewed by the owner" };
-  assert.equal(await saveArticle(slug, episode.id, edited, true), path);
+  const saved = await saveArticle(slug, episode.id, edited, false, revision);
+  for (const publish of [false, true]) {
+    await assert.rejects(saveArticle(slug, episode.id, copy, publish, revision), /article changed/);
+  }
+  const live = await saveArticle(slug, episode.id, edited, true, saved.revision);
+  assert.equal(live.path, path);
   assert.equal((await readBlog(slug))!.articles[0].title, edited.title);
   assert.equal(await hasArticles(slug), true);
   assert.ok((await blogPaths()).some((row) => row.slug === slug && row.path === path));
-  await assert.rejects(saveArticle(slug, episode.id, copy, true));
+  await assert.rejects(saveArticle(slug, episode.id, copy, true, live.revision));
   await (await db()).query("UPDATE etchd_articles SET published=NULL WHERE slug=$1", [slug]);
   assert.equal(await readBlog(slug), null);
-  assert.equal(await saveArticle(slug, episode.id, edited, true), path);
+  assert.equal((await saveArticle(slug, episode.id, edited, true, live.revision)).path, path);
 });
 
 test("parses RSS metadata, feed ownership, episode identity and linked transcripts", () => {

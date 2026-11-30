@@ -42,17 +42,17 @@ export async function createArticleDraft(slug: string, owner: string, episode: E
     await ownedShow(slug, owner, sql, true);
     const stem = copy.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 64).replace(/^-|-$/g, "");
     const path = (stem || "episode") + "-" + episode.id;
-    const inserted = await sql.query(`INSERT INTO etchd_articles (slug,path,episode_id,copy,source,notes) VALUES ($1,$2,$3,$4,$5,$6)
-      ON CONFLICT DO NOTHING RETURNING path`, [slug, path, episode.id, JSON.stringify(copy), JSON.stringify(source(episode)), episode.summary]);
+    const inserted = await sql.query<{ path: string; revision: number }>(`INSERT INTO etchd_articles (slug,path,episode_id,copy,source,notes) VALUES ($1,$2,$3,$4,$5,$6)
+      ON CONFLICT DO NOTHING RETURNING path, revision`, [slug, path, episode.id, JSON.stringify(copy), JSON.stringify(source(episode)), episode.summary]);
     if (!inserted.length) throw new PodcastError("An article for this episode already exists. Refresh the blog editor to open it.", 409);
-    return path;
+    return inserted[0];
   });
 }
 
-export async function saveArticle(slug: string, episodeId: string, copy: ArticleCopy, publish: boolean) {
-  const result = await (await db()).query<{ path: string }>(`UPDATE etchd_articles SET copy=$3,
-    published=CASE WHEN $4 THEN CURRENT_DATE ELSE NULL END WHERE slug=$1 AND episode_id=$2 AND published IS NULL RETURNING path`,
-  [slug, episodeId, JSON.stringify(copy), publish]);
-  if (!result.length) throw new PodcastError("This draft is unavailable. Refresh the blog editor.", 409);
-  return result[0].path;
+export async function saveArticle(slug: string, episodeId: string, copy: ArticleCopy, publish: boolean, revision: number) {
+  const result = await (await db()).query<{ path: string; revision: number }>(`UPDATE etchd_articles SET copy=$3, revision=revision+1,
+    published=CASE WHEN $4 THEN CURRENT_DATE ELSE NULL END WHERE slug=$1 AND episode_id=$2 AND published IS NULL AND revision=$5
+    RETURNING path, revision`, [slug, episodeId, JSON.stringify(copy), publish, revision]);
+  if (!result.length) throw new PodcastError("This article changed. Copy any edits you want to keep, then reopen the latest draft.", 409);
+  return result[0];
 }

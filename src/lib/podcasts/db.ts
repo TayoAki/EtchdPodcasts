@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS etchd_articles (
   PRIMARY KEY (slug, path), UNIQUE (slug, episode_id)
 );
 ALTER TABLE etchd_articles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE etchd_articles ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
 CREATE INDEX IF NOT EXISTS etchd_bookings_slug_idx ON etchd_bookings(slug, status);
 CREATE TABLE IF NOT EXISTS etchd_payment_state (
   stripe_account text NOT NULL, stripe_intent text NOT NULL, refunded boolean NOT NULL,

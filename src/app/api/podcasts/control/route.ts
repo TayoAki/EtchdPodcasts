@@ -11,6 +11,7 @@ import { flushMail } from "@/lib/podcasts/mail";
 import { webUrl } from "@/lib/podcasts/public-http";
 import { isHlsAudio, placements } from "@/lib/podcasts/types";
 import { episodePage } from "@/lib/podcasts/catalog";
+import { podcastGraph } from "@/lib/podcasts/graph";
 import { podcastReply } from "@/lib/podcasts/chat";
 import { clientIp, limited } from "@/lib/rate-limit";
 
@@ -142,6 +143,11 @@ export async function GET(request: NextRequest) {
   try {
     const query = request.nextUrl.searchParams;
     if (limited("etchd:info:" + clientIp(request), 100, 60_000)) throw new PodcastError("Too many requests. Try again shortly.", 429);
+    if (query.has("graph")) {
+      const show = await podcastCatalog(slug.parse(query.get("graph")));
+      if (!show) throw new PodcastError("Podcast not found.", 404);
+      return json(podcastGraph(show, show.episodes.length, 0, show.rssUrl));
+    }
     if (query.has("episodes")) {
       const name = slug.parse(query.get("episodes"));
       const term = z.string().trim().max(300).parse(query.get("q") ?? "");

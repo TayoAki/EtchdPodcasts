@@ -38,11 +38,11 @@ export async function POST(request: Request) {
     return show ? mcpResponse({ show: show.title, episodes: searchEpisodes(show, query, limit), mcp_url: absolute(mcpShowPath(slug)) }) : missing();
   });
   server.registerTool("get_podcast_graph", {
-    description: "Read the episode and topic graph for a listed podcast. Stable topic IDs let clients connect shows that mention the same topics. Publisher categories and inferred topic matches include source evidence. Paginate with nextOffset.",
+    description: "Read episodes, credited guests and hosts, publisher categories and topics for a listed podcast. Relationships include publisher evidence. Stable topic IDs connect shows with shared topics. Paginate with nextOffset.",
     inputSchema: { slug, limit: mcpLimit, offset: z.number().int().min(0).max(100_000).default(0) }, annotations: mcpReadOnly,
   }, async ({ slug, limit, offset }) => {
     const show = await directoryShow(slug);
-    return show ? mcpResponse(podcastGraph(show, limit, offset, show.sampleRss)) : missing();
+    return show ? mcpResponse(podcastGraph(show, limit, offset, show.rssUrl ?? show.sampleRss)) : missing();
   });
   server.registerTool("get_sponsorship_slots", {
     description: "Read currently available dates and USD package prices for a listed podcast. Demo dates cannot be purchased.",

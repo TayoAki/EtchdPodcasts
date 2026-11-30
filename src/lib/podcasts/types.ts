@@ -1,7 +1,7 @@
 export type Segment = { text: string; start?: number; end?: number };
 export type PersonCredit = {
   name: string; role: string; url?: string;
-  source: "RSS person" | "Show notes"; text: string;
+  source: "RSS person" | "Show notes"; text: string; evidenceUrl?: string;
 };
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;
@@ -26,7 +26,7 @@ export type Settings = {
 export type PublicShow = Feed & {
   slug: string; claimed: boolean; bookable: boolean; demo?: boolean; audience: string;
   packages: Package[]; dates: Record<string, string[]>; episodes: Episode[]; passProcessing?: boolean;
-  sampleRss?: string; youtube?: string;
+  sampleRss?: string; rssUrl?: string; youtube?: string;
 };
 export type Booking = {
   id: string; slug: string; packageTitle: string; dates: string[]; status: string;

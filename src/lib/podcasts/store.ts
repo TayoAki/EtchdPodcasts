@@ -58,22 +58,25 @@ export async function publicShow(slug: string): Promise<PublicShow | null> {
   const bookable = Boolean(show.settings.published && owner?.charges_enabled && owner.stripe_account && process.env.STRIPE_SECRET_KEY);
   const packages = show.settings.published ? show.settings.packages.filter((item) => item.active) : [];
   return {
-    ...show.feed, slug, claimed: Boolean(show.owner_email), bookable, packages, audience: show.settings.audience, passProcessing: show.settings.passProcessing,
+    ...show.feed, slug, rssUrl: show.rss_url, claimed: Boolean(show.owner_email), bookable, packages, audience: show.settings.audience, passProcessing: show.settings.passProcessing,
     dates: bookable ? openDates(show.settings, await inventory(slug)) : {},
   };
 }
 
 export function browserShow(show: PublicShow): PublicShow {
-  return { ...show, episodes: show.episodes.slice(0, 24).map((episode) => ({
+  return { ...show, rssUrl: undefined, episodes: show.episodes.slice(0, 24).map((episode) => ({
     ...episode, transcript: show.demo ? episode.transcript : undefined, transcriptUrl: undefined,
   })) };
 }
 
 export async function podcastCatalog(slug: string) {
-  if (isDemoSlug(slug)) return demoShow(slug);
+  if (isDemoSlug(slug)) {
+    const show = demoShow(slug);
+    return { ...show, rssUrl: show.sampleRss };
+  }
   if (!hasDatabase() || !/^[a-z0-9-]{2,60}$/.test(slug)) return null;
   const show = await lookupShow(slug);
-  return show ? { ...show.feed, slug } : null;
+  return show ? { ...show.feed, slug, rssUrl: show.rss_url } : null;
 }
 
 export async function importFeed(url: string) {

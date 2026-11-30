@@ -177,6 +177,50 @@ test("uses stable graph nodes and publisher evidence without exposing private st
   assert(!JSON.stringify(first).includes("Host-read mid-roll"));
 });
 
+test("graphs RSS person credits and explicit guest notes across episode pages", () => {
+  const rss = "https://publisher.example.org/rss";
+  const { feed } = parseFeed(`<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>
+    <title>Publisher</title>
+    <podcast:person>Alex Miller</podcast:person>
+    <item><title>Newest episode</title><guid>first</guid><link>/first</link>
+      <description><![CDATA[<p>Guest: Jordan Lee</p><p>Thanks to Taylor for listening.</p>]]></description>
+      <podcast:person role="guest" href="/people/jordan">Jordan Lee</podcast:person>
+    </item>
+    <item><title>Earlier episode</title><guid>second</guid><link>/second</link>
+      <description><![CDATA[<p>We discuss Sam Jones's latest book.</p><p>Guest: JORDAN LEE</p>]]></description>
+    </item>
+    </channel></rss>`, rss);
+  const show = { ...feed, slug: "publisher" };
+  const first = podcastGraph(show, 1, 0, rss);
+  const next = podcastGraph(show, 1, first.nextOffset!, rss);
+  const credit = first.edges.find((edge) => edge.role === "guest")!;
+  assert.deepEqual(credit.evidence, { source: "RSS person", text: "Jordan Lee", url: "https://publisher.example.org/first" });
+  assert.equal(first.nodes.find((node) => node.id === credit.target)?.url, "https://publisher.example.org/people/jordan");
+  assert(next.edges.some(({ target, role, evidence }) => target === credit.target && role === "guest" &&
+    evidence.source === "Show notes" && evidence.text === "Guest: JORDAN LEE" && evidence.url === "https://publisher.example.org/second"));
+  assert(first.edges.some(({ type, source, role, evidence }) =>
+    type === "credits" && source === "podcast:publisher" && role === "host" && evidence.url === rss));
+  assert.equal(next.nextOffset, null);
+  assert.deepEqual(next.nodes.filter(({ kind }) => kind === "person").map(({ label }) => label), ["Alex Miller", "JORDAN LEE"]);
+});
+
+test("links the same Adulting guest to earlier and later episodes with playable sources", () => {
+  const show = demoShow(ADULTING_DEMO_SLUG);
+  const graph = podcastGraph(show, show.episodes.length, 0, show.sampleRss);
+  const guest = graph.nodes.find(({ kind, label }) => kind === "person" && label === "Kayla Sloan")!;
+  const credits = graph.edges.filter(({ type, target }) => type === "credits" && target === guest.id);
+  assert.equal(credits.length, 2);
+  for (const { source, evidence } of credits) {
+    const node = graph.nodes.find(({ id }) => id === source)!;
+    const episode = show.episodes.find(({ id }) => id === node.episodeId)!;
+    assert.equal(evidence.source, "Show notes");
+    assert(episode.summary.includes(evidence.text));
+    assert.equal(evidence.url, episode.url);
+    assert.equal(node.audio, episode.audio);
+    assert(node.audio);
+  }
+});
+
 test("uses source-owned clip timing and refuses invented chat citation IDs", async () => {
   const question = { role: "user", content: "How can I make a creative habit stick?" } as const;
   const evidence = await podcastEvidence(demoShow(), [question]);

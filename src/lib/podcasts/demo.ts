@@ -1,4 +1,5 @@
 import adulting from "./adulting-sample.json";
+import { adultingGuests } from "./adulting-credits";
 import { ADULTING_DEMO_SLUG, DEMO_SLUG, scheduledDates, type PublicShow } from "./types";
 
 export function demoShow(slug = DEMO_SLUG): PublicShow {
@@ -6,6 +7,15 @@ export function demoShow(slug = DEMO_SLUG): PublicShow {
     const dates = scheduledDates([0], []);
     return {
       ...adulting.feed, slug, sampleRss: adulting.rss, youtube: "https://www.youtube.com/@Adultingisghetto_/videos",
+      people: [{ name: "Jadah Quick", role: "host", source: "Show notes", text: "host of Adulting Is Ghetto, Jadah Quick",
+        evidenceUrl: adulting.feed.episodes.find(({ id }) => id === "c461d76a64d806af38c8adb5")?.url }],
+      episodes: adulting.feed.episodes.map((episode) => ({
+        ...episode,
+        people: adultingGuests[episode.id]?.map((name) => ({
+          name, role: "guest", source: "Show notes",
+          text: name === "Kayla Sloan" && episode.id === "5799776d0e1f69c7de9cbf20" ? "Kayla also known as AyoKaySlo" : name,
+        })),
+      })),
       demo: true, claimed: true, bookable: true, audience: "",
       packages: [
         { id: "demo-pre", title: "Pre-roll mention", description: "A short introduction to your brand at the start of the show.", placement: "Pre-roll", seconds: 30, price: 12500, slots: 1, active: true },

@@ -267,7 +267,7 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
         </aside>}
       </div>}
       {mode === "episodes" && <EpisodeLibrary slug={show.slug} initial={episodes} playingId={playback?.episode.id} play={playEpisode}/>}
-      {mode === "graph" && <PodcastGraph graph={graph} episodes={episodes.episodes} play={playEpisode}/>}
+      {mode === "graph" && <PodcastGraph graph={graph} slug={show.slug} play={playEpisode}/>}
       <div hidden={mode !== "ai"}>
         <PodcastChat slug={show.slug} title={show.title} prompts={prompts} play={playEpisode}/>
         <details className="chat-mcp">

@@ -17,6 +17,6 @@ export default async function Show({ params, searchParams }: Context) {
   if (!found) notFound();
   const firstPlayable = found.episodes.find((episode) => episode.audio);
   return <Storefront key={slug} initial={browserShow(found)} episodes={episodePage(found.episodes)}
-    graph={podcastGraph(found, episodePageSize, 0, found.sampleRss)}
+    graph={podcastGraph(found, episodePageSize, 0, found.rssUrl ?? found.sampleRss)}
     firstPlayable={firstPlayable && episodePage([firstPlayable]).episodes[0]} tab={query.tab} checkout={query.checkout} booking={query.booking}/>;
 }

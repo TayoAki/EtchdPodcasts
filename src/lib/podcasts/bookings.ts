@@ -122,7 +122,8 @@ export async function startCheckout(request: Request, slug: string, holdId: stri
   return { url: session.url };
 }
 
-export async function recordCheckout(session: Stripe.Checkout.Session, stripeAccount: string, kind: "paid" | "expired") {
+type CheckoutState = Pick<Stripe.Checkout.Session, "id" | "metadata" | "payment_intent" | "payment_status" | "amount_total" | "currency">;
+export async function recordCheckout(session: CheckoutState, stripeAccount: string, kind: "paid" | "expired") {
   const id = session.metadata?.etchd_booking;
   if (!id) return;
   const sql = await db();

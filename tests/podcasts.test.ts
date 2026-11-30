@@ -3,7 +3,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import type Stripe from "stripe";
 import { consumeLogin, sessionEmail, signOut, startLogin } from "../src/lib/podcasts/auth";
 import { attachBrief, bookingTotals, markAired, recordCheckout, releaseDates, reserveBooking, showBookings } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
@@ -94,7 +93,7 @@ test("serializes competing holds and records a paid booking only once", async ()
   assert.equal(results.filter((entry) => entry.status === "rejected").length, 1);
   const { row } = wins[0].value;
   const session = { id: "cs_example", metadata: { etchd_booking: row.id }, amount_total: row.total,
-    currency: "usd", payment_status: "paid", payment_intent: "pi_example" } as Stripe.Checkout.Session;
+    currency: "usd", payment_status: "paid", payment_intent: "pi_example" } satisfies Parameters<typeof recordCheckout>[0];
   await recordCheckout(session, "acct_other", "paid");
   assert.equal((await showBookings(slug)).length, 0);
   await Promise.all([recordCheckout(session, "acct_example", "paid"), recordCheckout(session, "acct_example", "paid")]);

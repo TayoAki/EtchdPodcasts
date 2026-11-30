@@ -53,6 +53,10 @@ The initial catalog is maintained in `src/lib/podcasts/sponsor-seed.json`. Updat
 
 The **Episodes** tab searches the full imported catalog and plays the publisher's RSS audio. The **AI chat** tab answers questions about an individual show and cites episode notes or transcript excerpts. Audio with a timed transcript can play from the matching passage and stops at the cue end when the transcript supplies one. Audio with notes alone plays from the beginning. To try a timed clip, ask [The Good Signal](/@the-good-signal?tab=ai) how to make a creative habit stick.
 
+Choose **Save moment** while listening to capture the preceding 30 seconds, bounded by any active clip. In **My notes**, add or edit an annotation, replay a moment, delete it or export the show's notebook to Markdown. The export includes replay links with the episode and cue times. Notes live in this browser profile and can be cleared with its site data.
+
+The original EtchdPodcasts terms and privacy notice appear at `/terms` and `/privacy`. Before a public launch, review them for the actual operator, jurisdiction, retention practices and service providers. Configure a monitored `ETCHD_LEGAL_EMAIL`, `ETCHD_LEGAL_OPERATOR` and the operator mailing address.
+
 ## Connect an AI assistant
 
 Open **MCP directory** at `/podcasts/directory` to find sample storefronts and claimed shows whose owners have published them. Connect to `/api/podcasts/mcp` to use `discover_podcasts`, `search_episodes`, `get_podcast_graph`, and `get_sponsorship_slots` for listed shows. Set `ETCHD_PUBLIC_URL` on deployed instances so these tools return canonical connector and storefront URLs.

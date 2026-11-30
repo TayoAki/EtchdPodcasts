@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Network, Play, Plug, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, BookmarkPlus, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CreditCard, ListMusic, LoaderCircle, LockKeyhole, Mic, Network, Play, Plug, Sparkles, X } from "lucide-react";
 import { Artwork } from "./Artwork";
 import { Status } from "./Access";
 import { McpConnector } from "./McpConnector";
 import { EpisodeLibrary } from "./EpisodeLibrary";
+import { ListeningNotes, useListeningNotes } from "./ListeningNotes";
 import { PodcastChat } from "./PodcastChat";
 import { api, problem } from "@/lib/podcasts/client";
 import { DEMO_SLUG, audioTime, blogPath, dateLabel, estimatedProcessing, isHlsAudio, mcpShowPath, money, publicPath, type Package, type PublicShow } from "@/lib/podcasts/types";
@@ -15,7 +16,7 @@ import type { EpisodePage, ListeningEpisode } from "@/lib/podcasts/catalog";
 import type { PodcastGraph as Graph } from "@/lib/podcasts/graph";
 import type { AudioClip } from "@/lib/podcasts/chat";
 
-type Mode = "sponsor" | "episodes" | "ai" | "graph";
+type Mode = "sponsor" | "episodes" | "ai" | "graph" | "notes";
 type Playback = { episode: ListeningEpisode; clip?: AudioClip };
 const PodcastGraph = dynamic(() => import("./PodcastGraph").then((module) => module.PodcastGraph));
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -49,13 +50,14 @@ function Calendar({ available, dates, toggle, locked }: { available: string[]; d
   </div>;
 }
 
-export function Storefront({ initial, episodes, graph, firstPlayable, tab, checkout, booking, hasBlog }: {
+export function Storefront({ initial, episodes, graph, firstPlayable, tab, checkout, booking, hasBlog, cue }: {
   hasBlog: boolean;
+  cue?: Playback;
   initial: PublicShow; episodes: EpisodePage; graph: Graph; firstPlayable?: ListeningEpisode; tab?: string; checkout?: string; booking?: string;
 }) {
   const [show, setShow] = useState(initial);
   const [mode, setMode] = useState<Mode>(() => {
-    if (!checkout && (tab === "episodes" || tab === "ai" || tab === "graph")) return tab;
+    if (!checkout && (tab === "episodes" || tab === "ai" || tab === "graph" || tab === "notes")) return tab;
     return initial.bookable || initial.packages.length ? "sponsor" : "episodes";
   });
   const [selected, setSelected] = useState<Package | null>(initial.packages[0] ?? null);
@@ -67,8 +69,10 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState(checkout === "return" ? "pending" : checkout === "cancel" ? "cancel" : "");
   const player = useRef<HTMLAudioElement>(null);
-  const [playback, setPlayback] = useState<Playback | null>(null);
-  const currentClip = useRef<AudioClip | undefined>(undefined);
+  const [playback, setPlayback] = useState<Playback | null>(cue ?? null);
+  const currentClip = useRef<AudioClip | undefined>(cue?.clip);
+  const [ready, setReady] = useState(false);
+  const book = useListeningNotes(initial.slug);
   const [audioError, setAudioError] = useState("");
 
   function playEpisode(episode: ListeningEpisode, clip?: AudioClip) {
@@ -84,7 +88,10 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
       setAudioError("This browser cannot play the publisher’s HLS stream.");
       return;
     }
-    if (playback?.episode.audio !== episode.audio || playback.clip || clip || audio.error) audio.src = episode.audio;
+    if (playback?.episode.audio !== episode.audio || playback.clip || clip || audio.error) {
+      setReady(false);
+      audio.src = episode.audio;
+    }
     if (clip && audio.readyState >= HTMLMediaElement.HAVE_METADATA) audio.currentTime = clip.start;
     void audio.play().catch(() => { /* Native controls remain available if autoplay is blocked. */ });
   }
@@ -95,6 +102,7 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
     audio?.removeAttribute("src");
     audio?.load();
     currentClip.current = undefined;
+    setReady(false);
     setPlayback(null);
   }
 
@@ -214,7 +222,7 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
         {!show.claimed && <Link className="button outline claim-show" href={"/podcasts/claim/" + show.slug}>Claim this show <ArrowUpRight size={16}/></Link>}
       </section>
       <nav className="show-tabs" aria-label="Podcast sections">
-        {([["sponsor", "Sponsor", CalendarDays], ["episodes", "Episodes", ListMusic], ["ai", "AI chat", Sparkles], ["graph", "Graph", Network]] as const)
+        {([["sponsor", "Sponsor", CalendarDays], ["episodes", "Episodes", ListMusic], ["notes", "My notes", BookOpen], ["ai", "AI chat", Sparkles], ["graph", "Graph", Network]] as const)
           .map(([tab, title, Icon]) => <button className={mode === tab ? "current" : ""} type="button" key={tab} aria-pressed={mode === tab} onClick={() => setMode(tab)}><Icon size={18}/>{title}</button>)}
         {hasBlog && <Link className="blog-nav-link" href={blogPath(show.slug)}>Blog</Link>}
       </nav>
@@ -270,6 +278,9 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
         </aside>}
       </div>}
       {mode === "episodes" && <EpisodeLibrary slug={show.slug} initial={episodes} playingId={playback?.episode.id} play={playEpisode}/>}
+      <div hidden={mode !== "notes"} id="listening-notes">
+        <ListeningNotes book={book} slug={show.slug} show={show.title} play={playEpisode}/>
+      </div>
       {mode === "graph" && <PodcastGraph graph={graph} slug={show.slug} play={playEpisode}/>}
       <div hidden={mode !== "ai"}>
         <PodcastChat slug={show.slug} title={show.title} prompts={prompts} play={playEpisode}/>
@@ -290,8 +301,8 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
           <strong>{playback?.episode.title}</strong>
           <span>{playback?.clip ? (playback.clip.end === undefined ? "From " : "Clip at ") + audioTime(playback.clip.start) : show.title}</span>
         </div>
-        <audio ref={player} controls preload="none" aria-label={playback?.episode.title ? "Audio for " + playback.episode.title : "Episode audio"}
-          onLoadedMetadata={(event) => startClip(event.currentTarget)}
+        <audio ref={player} controls src={cue?.episode.audio} preload={cue ? "metadata" : "none"} aria-label={playback?.episode.title ? "Audio for " + playback.episode.title : "Episode audio"}
+          onLoadedMetadata={(event) => { startClip(event.currentTarget); setReady(true); }}
           onPlay={(event) => {
             const end = currentClip.current?.end;
             if (end !== undefined && event.currentTarget.currentTime >= end) startClip(event.currentTarget);
@@ -301,6 +312,12 @@ export function Storefront({ initial, episodes, graph, firstPlayable, tab, check
             if (end !== undefined && event.currentTarget.currentTime >= end) event.currentTarget.pause();
           }}
           onError={() => setAudioError("The publisher audio could not load.")}/>
+        <button type="button" className="button outline small player-save" disabled={!ready || !!audioError} onClick={() => {
+          if (!player.current || !playback) return;
+          book.capture(playback.episode, player.current.currentTime, currentClip.current);
+          setMode("notes");
+          requestAnimationFrame(() => document.getElementById("listening-notes")?.scrollIntoView({ block: "start" }));
+        }}><BookmarkPlus size={16}/> Save moment</button>
         <button type="button" className="icon-button player-close" aria-label="Close player" onClick={closePlayer}><X size={20}/></button>
         {audioError && <p className="player-error" role="status">{audioError} {playback?.episode.url && <a className="inline-link" href={playback.episode.url} target="_blank" rel="noreferrer">Open source <ArrowUpRight size={13}/></a>}</p>}
       </div>

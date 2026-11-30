@@ -6,7 +6,7 @@ import { episodePage, episodePageSize } from "@/lib/podcasts/catalog";
 import { podcastGraph } from "@/lib/podcasts/graph";
 import { hasArticles } from "@/lib/podcasts/blog";
 
-type Context = { params: Promise<{ slug: string }>; searchParams: Promise<{ checkout?: string; booking?: string; tab?: string }> };
+type Context = { params: Promise<{ slug: string }>; searchParams: Promise<{ checkout?: string; booking?: string; tab?: string; episode?: string; from?: string; to?: string }> };
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: Context): Promise<Metadata> {
   const show = await publicShow((await params).slug);
@@ -17,7 +17,13 @@ export default async function Show({ params, searchParams }: Context) {
   const found = await publicShow(slug);
   if (!found) notFound();
   const firstPlayable = found.episodes.find((episode) => episode.audio);
-  return <Storefront key={slug} initial={browserShow(found)} episodes={episodePage(found.episodes)} hasBlog={await hasArticles(slug)}
+  const episode = query.episode && found.episodes.find((item) => item.id === query.episode && item.audio);
+  const start = Number(query.from);
+  const end = Number(query.to);
+  const cue = episode && Number.isFinite(start) && start >= 0
+    ? { episode: episodePage([episode]).episodes[0], clip: { start, ...(Number.isFinite(end) && end > start ? { end } : {}) } }
+    : undefined;
+  return <Storefront key={JSON.stringify([slug, cue?.episode.id, cue?.clip])} cue={cue} initial={browserShow(found)} episodes={episodePage(found.episodes)} hasBlog={await hasArticles(slug)}
     graph={podcastGraph(found, episodePageSize, 0, found.rssUrl ?? found.sampleRss)}
     firstPlayable={firstPlayable && episodePage([firstPlayable]).episodes[0]} tab={query.tab} checkout={query.checkout} booking={query.booking}/>;
 }

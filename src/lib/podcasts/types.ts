@@ -3,11 +3,13 @@ export type PersonCredit = {
   name: string; role: string; url?: string;
   source: "RSS person" | "Show notes"; text: string; evidenceUrl?: string;
 };
+export type EpisodeSeason = { number: number; label?: string; source: "RSS season" | "Episode title"; text: string };
 export type Episode = {
   id: string; title: string; summary: string; published: string; url: string;
   audio: string; audioKind?: "hls"; transcriptUrl?: string; transcriptKind?: string;
   transcript?: Segment[]; transcriptSource?: "publisher" | "audio";
   people?: PersonCredit[];
+  season?: EpisodeSeason;
 };
 export type Feed = {
   title: string; description: string; artwork: string; website: string;

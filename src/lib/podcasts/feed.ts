@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import { downloadPublic, webUrl } from "./public-http";
-import { isHlsAudio, type Episode, type Feed, type PersonCredit, type Segment } from "./types";
+import { isHlsAudio, type Episode, type EpisodeSeason, type Feed, type PersonCredit, type Segment } from "./types";
 
 type Element = Record<string, unknown>;
 const obj = (value: unknown): Element => value && typeof value === "object" && !Array.isArray(value) ? value as Element : {};
@@ -68,6 +68,16 @@ function guestNotes(description: string): PersonCredit[] {
   }).slice(0, 16);
 }
 
+function episodeSeason(item: Element): EpisodeSeason | undefined {
+  for (const tag of [item["podcast:season"], item["itunes:season"]]) {
+    const value = string(tag).trim();
+    const number = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(number) || number < 1) continue;
+    const label = plainText(string(obj(tag)["@_name"]), 128);
+    return { number, label: label || undefined, source: "RSS season", text: label ? value + " · " + label : value };
+  }
+}
+
 export function parseFeed(xml: string, feedUrl: string) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml) || XMLValidator.validate(xml) !== true) throw new Error("This URL did not return a valid podcast RSS feed.");
   const parsed = obj(parser.parse(xml));
@@ -102,12 +112,14 @@ export function parseFeed(xml: string, feedUrl: string) {
     const description = first(item.description, item["content:encoded"], item["itunes:summary"]);
     const itemPeople = personCredits(item["podcast:person"], feedUrl);
     const credits = itemPeople.length ? itemPeople : guestNotes(description);
+    const season = episodeSeason(item);
     const episode: Episode = {
       id: "", title, summary: plainText(description, 6000),
       published: Number.isFinite(+date) ? date.toISOString().slice(0, 10) : "",
       url, ...enclosure, transcriptUrl: webUrl(string(textCaption?.["@_url"]), feedUrl),
       transcriptKind: string(textCaption?.["@_type"]),
       ...(credits.length ? { people: credits } : {}),
+      ...(season ? { season } : {}),
     };
     const id = guid ? episodeId(guid) : url ? "rss-" + episodeId(episodeVariant(episode)) : episodeId(title + string(item.pubDate));
     episodes.set(id, { ...episode, id });

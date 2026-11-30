@@ -1,14 +1,18 @@
 import type { Episode, Feed, PersonCredit } from "./types";
 
-export type NodeKind = "podcast" | "episode" | "category" | "topic" | "person";
+export type NodeKind = "podcast" | "episode" | "category" | "topic" | "person" | "season";
 export type GraphNode = {
   id: string; kind: NodeKind; label: string; episodeId?: string; url?: string;
   audio?: string; audioKind?: Episode["audioKind"]; published?: string; summary?: string;
 };
 export type GraphEdge = {
-  source: string; target: string; type: "publishes" | "classified_as" | "mentions_topic" | "credits";
+  source: string; target: string; type: "publishes" | "classified_as" | "mentions_topic" | "credits" | "part_of_season";
   role?: string;
-  evidence: { source: "RSS feed" | "RSS category" | "Episode title" | "Show notes" | "RSS person"; text: string; url?: string };
+  evidence: {
+    source: "RSS feed" | "RSS category" | "Episode title" | "Show notes" | "RSS person" | "RSS season";
+    method: "publisher" | "publisher-default" | "show-note-credit" | "keyword" | "title-label";
+    text: string; url?: string;
+  };
 };
 
 const topics = [
@@ -37,7 +41,9 @@ export function podcastGraph(show: Pick<Feed, "title" | "website" | "episodes" |
   const nodes = new Map<string, GraphNode>([[prefix, { id: prefix, kind: "podcast", label: show.title, url: show.website }]]);
   const edges: GraphEdge[] = [];
   const credits = new Set<string>();
-  function addCredit(sourceId: string, person: PersonCredit, sourceUrl: string) {
+  const defaults = (show.people ?? []).filter(({ source }) => source === "RSS person");
+  const seasonNames = new Map(show.episodes.flatMap(({ season }) => season?.label ? [[season.number, season.label]] as const : []));
+  function addCredit(sourceId: string, person: PersonCredit, sourceUrl: string, inherited = false) {
     const nameKey = person.name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
     const id = prefix + ":person:" + nameKey;
     const existing = nodes.get(id);
@@ -46,21 +52,33 @@ export function podcastGraph(show: Pick<Feed, "title" | "website" | "episodes" |
     if (credits.has(key)) return;
     credits.add(key);
     edges.push({ source: sourceId, target: id, type: "credits", role: person.role,
-      evidence: { source: person.source, text: person.text, url: person.evidenceUrl || sourceUrl || rss } });
+      evidence: { source: person.source,
+        method: inherited ? "publisher-default" : person.source === "RSS person" ? "publisher" : "show-note-credit",
+        text: person.text, url: person.evidenceUrl || sourceUrl || rss } });
   }
   for (const person of show.people ?? []) addCredit(prefix, person, rss || show.website);
   for (const category of show.categories ?? []) {
     const id = "category:" + category.toLowerCase();
     if (nodes.has(id)) continue;
     nodes.set(id, { id, kind: "category", label: category });
-    edges.push({ source: prefix, target: id, type: "classified_as", evidence: { source: "RSS category", text: category, url: rss } });
+    edges.push({ source: prefix, target: id, type: "classified_as", evidence: { source: "RSS category", method: "publisher", text: category, url: rss } });
   }
   for (const episode of show.episodes.slice(offset, offset + limit)) {
     const id = prefix + ":episode:" + episode.id;
     nodes.set(id, { id, kind: "episode", label: episode.title, episodeId: episode.id, url: episode.url,
       published: episode.published, audio: episode.audio, audioKind: episode.audioKind, summary: episode.summary.slice(0, 360) });
-    edges.push({ source: prefix, target: id, type: "publishes", evidence: { source: "RSS feed", text: episode.title, url: episode.url || rss } });
+    edges.push({ source: prefix, target: id, type: "publishes", evidence: { source: "RSS feed", method: "publisher", text: episode.title, url: episode.url || rss } });
     for (const person of episode.people ?? []) addCredit(id, person, episode.url);
+    if (!episode.people?.some(({ source }) => source === "RSS person")) {
+      for (const person of defaults) addCredit(id, person, rss || show.website, true);
+    }
+    if (episode.season) {
+      const { number, source, text } = episode.season;
+      const seasonId = prefix + ":season:" + number;
+      nodes.set(seasonId, { id: seasonId, kind: "season", label: seasonNames.get(number) ?? "Season " + number });
+      edges.push({ source: id, target: seasonId, type: "part_of_season",
+        evidence: { source, method: source === "RSS season" ? "publisher" : "title-label", text, url: episode.url || rss } });
+    }
     for (const [label, pattern] of topics) {
       const titleMatch = episode.title.match(pattern);
       const match = titleMatch ?? episode.summary.match(pattern);
@@ -68,7 +86,7 @@ export function podcastGraph(show: Pick<Feed, "title" | "website" | "episodes" |
       const topicId = "topic:" + label.toLowerCase().replaceAll(" ", "-");
       nodes.set(topicId, { id: topicId, kind: "topic", label });
       edges.push({ source: id, target: topicId, type: "mentions_topic",
-        evidence: { source: titleMatch ? "Episode title" : "Show notes", text: match[0], url: episode.url || rss } });
+        evidence: { source: titleMatch ? "Episode title" : "Show notes", method: "keyword", text: match[0], url: episode.url || rss } });
     }
   }
   return { nodes: [...nodes.values()], edges, totalEpisodes: show.episodes.length,

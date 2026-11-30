@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return show ? mcpResponse({ show: show.title, episodes: searchEpisodes(show, query, limit), mcp_url: absolute(mcpShowPath(slug)) }) : missing();
   });
   server.registerTool("get_podcast_graph", {
-    description: "Read episodes, credited guests and hosts, publisher categories and topics for a listed podcast. Relationships include publisher evidence. Stable topic IDs connect shows with shared topics. Paginate with nextOffset.",
+    description: "Read seasons, episodes, credited people, categories and topics for a listed podcast. Relationships report their evidence and derivation. Stable topic IDs connect shows with shared topics. Paginate with nextOffset.",
     inputSchema: { slug, limit: mcpLimit, offset: z.number().int().min(0).max(100_000).default(0) }, annotations: mcpReadOnly,
   }, async ({ slug, limit, offset }) => {
     const show = await directoryShow(slug);

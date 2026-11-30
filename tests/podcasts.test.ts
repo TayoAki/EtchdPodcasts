@@ -194,14 +194,35 @@ test("graphs RSS person credits and explicit guest notes across episode pages", 
   const first = podcastGraph(show, 1, 0, rss);
   const next = podcastGraph(show, 1, first.nextOffset!, rss);
   const credit = first.edges.find((edge) => edge.role === "guest")!;
-  assert.deepEqual(credit.evidence, { source: "RSS person", text: "Jordan Lee", url: "https://publisher.example.org/first" });
+  assert.deepEqual(credit.evidence, { source: "RSS person", method: "publisher", text: "Jordan Lee", url: "https://publisher.example.org/first" });
   assert.equal(first.nodes.find((node) => node.id === credit.target)?.url, "https://publisher.example.org/people/jordan");
   assert(next.edges.some(({ target, role, evidence }) => target === credit.target && role === "guest" &&
     evidence.source === "Show notes" && evidence.text === "Guest: JORDAN LEE" && evidence.url === "https://publisher.example.org/second"));
   assert(first.edges.some(({ type, source, role, evidence }) =>
     type === "credits" && source === "podcast:publisher" && role === "host" && evidence.url === rss));
+  assert.equal(first.edges.filter(({ role }) => role === "host").length, 1);
+  assert(next.edges.some(({ role, evidence }) => role === "host" && evidence.method === "publisher-default" && evidence.url === rss));
   assert.equal(next.nextOffset, null);
   assert.deepEqual(next.nodes.filter(({ kind }) => kind === "person").map(({ label }) => label), ["Alex Miller", "JORDAN LEE"]);
+});
+
+test("preserves a stable named season across pages and distinguishes inferred topic evidence", () => {
+  const { feed } = parseFeed(`<rss xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+    <channel><title>Publisher</title>
+      <item><title>Real estate</title><guid>first</guid><podcast:season name="On location">2</podcast:season><itunes:season>3</itunes:season></item>
+      <item><title>Budgeting</title><guid>second</guid><itunes:season>2</itunes:season></item>
+      <item><title>Bonus</title><guid>third</guid><podcast:season>invalid</podcast:season></item>
+    </channel></rss>`, "https://publisher.example.org/rss");
+  const show = { ...feed, slug: "publisher" };
+  const first = podcastGraph(show, 1);
+  const next = podcastGraph(show, 2, first.nextOffset!);
+  const season = { id: "podcast:publisher:season:2", label: "On location", kind: "season" };
+  assert.deepEqual(first.nodes.find(({ kind }) => kind === "season"), season);
+  assert.deepEqual(next.nodes.find(({ kind }) => kind === "season"), season);
+  assert.equal(next.edges.filter(({ type }) => type === "part_of_season").length, 1);
+  assert(first.edges.some(({ type, evidence }) => type === "mentions_topic" && evidence.method === "keyword"));
+  assert(first.edges.some(({ type, target, evidence }) => type === "part_of_season" &&
+    target === season.id && evidence.method === "publisher"));
 });
 
 test("links the same Adulting guest to earlier and later episodes with playable sources", () => {

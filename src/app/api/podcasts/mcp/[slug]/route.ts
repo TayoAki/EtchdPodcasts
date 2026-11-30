@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: Context) {
     inputSchema: { query: z.string().trim().min(1).max(300), episode_id: z.string().max(80).optional(), limit: mcpLimit }, annotations: mcpReadOnly,
   }, async ({ query, episode_id, limit }) => mcpResponse({ show: show.title, quotes: await searchQuotes(show, query, limit, episode_id) }));
   server.registerTool("get_podcast_graph", {
-    description: "Read podcast, episode, credited person, publisher category and topic nodes. Credit edges include roles and publisher evidence. Episode topics come from title and show notes. Paginate with nextOffset.",
+    description: "Read podcast, episode, season, credited person, category and topic nodes. Edges report their evidence and how the relationship was derived. Paginate with nextOffset.",
     inputSchema: { limit: mcpLimit, offset: z.number().int().min(0).max(100_000).default(0) }, annotations: mcpReadOnly,
   }, ({ limit, offset }) => mcpResponse(podcastGraph(show, limit, offset, show.rssUrl ?? show.sampleRss)));
   return serveMcp(request, server);

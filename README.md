@@ -57,6 +57,6 @@ Use the MCP URL on the storefront’s **AI chat** tab. An example endpoint is `h
 
 - `search_episodes` searches title and show notes, with optional transcribed-audio matches. An empty query lists recent episodes.
 - `search_quotes` returns actual transcript excerpts, their source, and timestamps when available. It searches the published transcript in up to six RSS-linked candidates per request, plus available indexed transcripts. Episodes without transcripts provide metadata only.
-- `get_podcast_graph` returns paginated show, episode, publisher category, and topic nodes with evidence for each edge. Topic matches come from titles and show notes. Stable category and topic IDs allow clients to join graphs from different shows. The storefront **Graph** tab shows topics from the first catalog page.
+- `get_podcast_graph` returns paginated show, episode, season, credited person, publisher category, and topic nodes. Each edge reports its source and how it was derived. The storefront **Graph** tab loads the full catalog and lets listeners follow connections, inspect sources, and play episodes. See the [ontology and design notes](docs/podcast-graph.md).
 
 The MCP endpoint exposes public episode data. Sponsor scripts, contact details, and payouts stay in Studio.

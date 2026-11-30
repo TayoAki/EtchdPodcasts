@@ -11,6 +11,7 @@ export function demoShow(slug = DEMO_SLUG): PublicShow {
         evidenceUrl: adulting.feed.episodes.find(({ id }) => id === "c461d76a64d806af38c8adb5")?.url }],
       episodes: adulting.feed.episodes.map((episode) => ({
         ...episode,
+        ...(/^SZN 2\b/i.test(episode.title) ? { season: { number: 2, source: "Episode title", text: "SZN 2" } } : {}),
         people: adultingGuests[episode.id]?.map((name) => ({
           name, role: "guest", source: "Show notes",
           text: name === "Kayla Sloan" && episode.id === "5799776d0e1f69c7de9cbf20" ? "Kayla also known as AyoKaySlo" : name,

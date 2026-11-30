@@ -44,9 +44,9 @@ export async function POST(request: Request) {
     if (!show) return missing();
     return mcpResponse({
       show: show.title, demo: !!show.demo, storefront_url: absolute(publicPath(slug)),
-      packages: show.bookable ? show.packages.map(({ id, title, placement, price }) => ({
+      packages: show.packages.map(({ id, title, placement, price }) => ({
         id, title, placement, price_cents: price, currency: "usd", dates: (show.dates[id] ?? []).slice(0, limit),
-      })) : [],
+      })),
     });
   });
   return serveMcp(request, server);

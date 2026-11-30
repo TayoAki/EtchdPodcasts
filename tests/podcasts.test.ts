@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { POST as callDirectoryMcp } from "../src/app/api/podcasts/mcp/route";
 import { consumeLogin, sessionEmail, signOut, startClaim, startLogin } from "../src/lib/podcasts/auth";
 import { attachBrief, bookingTotals, holdDates, markAired, recordCheckout, recordRefund, releaseDates, reserveBooking, showBookings, startCheckout } from "../src/lib/podcasts/bookings";
 import { db } from "../src/lib/podcasts/db";
@@ -157,6 +158,22 @@ test("discovers the Adulting Is Ghetto sample and keeps live listings to publish
     assert.equal(await directoryShow(hiddenSlug), null);
   }
   assert.deepEqual((await discoverPodcasts("unlisted", 5)).podcasts, []);
+});
+
+test("returns published MCP package prices before payments are enabled", async () => {
+  const response = await callDirectoryMcp(new Request("http://localhost/api/podcasts/mcp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 1, method: "tools/call",
+      params: { name: "get_sponsorship_slots", arguments: { slug } },
+    }),
+  }));
+  assert.equal(response.status, 200);
+  const message = await response.json();
+  assert.deepEqual(JSON.parse(message.result.content[0].text).packages, [
+    { id: "mid", title: "Mid-roll", placement: "Mid-roll", price_cents: 15000, currency: "usd", dates: [] },
+  ]);
 });
 
 test("applies Free and Pro fees and estimates optional processing", () => {

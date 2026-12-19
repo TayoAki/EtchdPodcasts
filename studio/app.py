@@ -14,11 +14,15 @@ from flask import Flask, abort, request, send_file, session
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import pipeline
 
 app = Flask(__name__)
+trusted_proxies = int(os.getenv("TRUSTED_PROXY_HOPS", "0"))
+if trusted_proxies > 0:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=trusted_proxies, x_proto=0)
 limiter = Limiter(get_remote_address, app=app, storage_uri="memory://")
 ROOT = Path(os.getenv("STUDIO_DATA", "data")).resolve()
 ROOT.mkdir(exist_ok=True, parents=True)

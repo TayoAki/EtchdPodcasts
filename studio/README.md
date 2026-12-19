@@ -17,6 +17,8 @@ The studio scores transcript windows for vocabulary variety and questions, remov
 
 Use a single process with persistent writable STUDIO_DATA (defaults to data). SQLite tracks accounts, credits and projects. One background thread renders episodes sequentially. Startup refunds interrupted work. Source and intermediate audio files are discarded after rendering. Completed exports remain until the owner deletes the project.
 
+Behind a trusted reverse proxy, set TRUSTED_PROXY_HOPS to the exact number of trusted hops appending client addresses to X-Forwarded-For (typically 1). Restrict direct access to Gunicorn to those proxies. The default of zero ignores forwarded headers.
+
 Supply a persistent random SESSION_SECRET through the environment to keep sessions valid across restarts. Set STUDIO_URL to the public HTTPS origin for secure cookies. For public use, configure HTTPS, request limits and upload timeouts at the reverse proxy, isolate the media worker and limit free account creation. The current version has no email verification or password recovery.
 
 ## Stripe

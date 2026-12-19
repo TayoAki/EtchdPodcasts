@@ -11,12 +11,15 @@ from pathlib import Path
 
 import stripe
 from flask import Flask, abort, request, send_file, session
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import pipeline
 
 app = Flask(__name__)
+limiter = Limiter(get_remote_address, app=app, storage_uri="memory://")
 ROOT = Path(os.getenv("STUDIO_DATA", "data")).resolve()
 ROOT.mkdir(exist_ok=True, parents=True)
 SITE = os.getenv("STUDIO_URL", "").rstrip("/")
@@ -103,6 +106,7 @@ def home():
 
 
 @app.post("/api/auth/<mode>")
+@limiter.limit("20 per minute", exempt_when=lambda: request.view_args["mode"] == "logout")
 def auth(mode):
     if mode == "logout":
         session.clear()

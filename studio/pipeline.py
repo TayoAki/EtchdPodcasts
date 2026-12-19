@@ -34,6 +34,18 @@ def probe(folder):
     data = json.loads(info)
     duration = float(data["format"].get("duration", 0))
     streams = data["streams"]
+    if not duration:
+        # Browser MediaRecorder output can omit the WebM duration. Remuxing
+        # also adds a seek index for later cuts.
+        subprocess.run([
+            *FFMPEG, "-i", "source", "-map", "0:v:0", "-map", "0:a:0",
+            "-t", "7201", "-c", "copy", "indexed.mkv",
+        ], cwd=folder, check=True, timeout=180)
+        (folder / "indexed.mkv").replace(folder / "source")
+        duration = float(subprocess.check_output([
+            "ffprobe", "-v", "error", *INPUT, "-show_entries", "format=duration",
+            "-of", "csv=p=0", "source",
+        ], cwd=folder, timeout=30))
     if not math.isfinite(duration) or not 1 <= duration <= 7200:
         raise EpisodeError("Choose a video between 1 second and 2 hours long.")
     if not {"video", "audio"}.issubset(s["codec_type"] for s in streams):

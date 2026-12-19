@@ -71,7 +71,7 @@ def transcribe(folder, duration):
 
 def highlights(transcript, duration, length):
     windows = build_transcript_windows(transcript, duration, length, length / 3)
-    words = [{"s": word["start"], "e": word["end"]}
+    words = [{"s": word["start"], "e": word["end"], "text": word["word"]}
              for segment in transcript["segments"] for word in segment["words"]]
     for window in windows:
         start = min(window["start"], max(duration - 1, 0))
@@ -79,6 +79,10 @@ def highlights(transcript, duration, length):
         start, end = snap_clip_to_words(start, end, words, duration,
                                         min_duration=1, max_duration=length)
         window.update(start=start, end=end)
+        if words:
+            window["text"] = "".join(
+                word["text"] for word in words if word["e"] > start and word["s"] < end
+            ).strip()
         # Favor dense, varied conversation and complete questions over silence.
         text = window["text"].lower()
         window["predicted_score"] = len(set(text.split())) + 6 * ("?" in text)

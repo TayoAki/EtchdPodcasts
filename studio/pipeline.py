@@ -56,7 +56,7 @@ def probe(folder):
 def transcribe(folder, duration):
     subprocess.run([
         *FFMPEG, "-i", "source", "-vn", "-t", str(duration), "-ar", "16000",
-        "-ac", "1", "speech.wav",
+        "-af", "aresample=async=1:first_pts=0", "-ac", "1", "speech.wav",
     ], cwd=folder, check=True, timeout=600)
     segments, _ = model().transcribe(
         str(folder / "speech.wav"), word_timestamps=True, vad_filter=True,

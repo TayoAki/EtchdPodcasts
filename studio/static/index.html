@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>EtchdPodcasts · Clip studio</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a class="brand" href="/"
+          ><span class="mark"><i></i><i></i><i></i><i></i><i></i></span
+          >EtchdPodcasts</a
+        >
+        <nav>
+          <a href="#studio">Clip studio</a><a href="#library">My projects</a>
+        </nav>
+        <div class="account">
+          <button id="credits" hidden></button
+          ><button id="account">Sign in</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <div class="eyebrow"><span class="dot"></span> Podcast clip studio</div>
+        <h1>Long episodes.<br /><em>Short clips.</em></h1>
+        <p>Find highlights and turn them into captioned vertical videos.</p>
+        <div class="wave" aria-hidden="true"></div>
+      </section>
+      <form id="studio">
+        <div class="upload">
+          <h2>Upload an episode</h2>
+          <label id="drop">
+            <input
+              id="video"
+              name="video"
+              type="file"
+              accept=".mp4,.mov,.webm,.mkv"
+              required
+            />
+            <span class="icon"
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"
+                /></svg
+            ></span>
+            <strong id="filename">Drop your video here</strong>
+            <small id="detail"
+              >MP4, MOV, WebM or MKV · Up to 1 GB, 2 hours</small
+            >
+            <span class="browse" id="browse">Browse files</span>
+          </label>
+        </div>
+        <div class="settings">
+          <h2>Clip settings</h2>
+          <fieldset>
+            <legend>Max clip length</legend>
+            <div class="options">
+              <label
+                ><input type="radio" name="length" value="15" />15 sec</label
+              >
+              <label
+                ><input type="radio" name="length" value="30" checked />30
+                sec</label
+              >
+              <label
+                ><input type="radio" name="length" value="60" />60 sec</label
+              >
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Vertical layout <small>9:16</small></legend>
+            <div class="options">
+              <label
+                ><input type="radio" name="frame" value="fit" checked /><span
+                  class="fit"
+                ></span
+                >Fit video</label
+              >
+              <label
+                ><input type="radio" name="frame" value="fill" /><span
+                  class="fill"
+                ></span
+                >Center crop</label
+              >
+            </div>
+          </fieldset>
+          <label class="toggle"
+            >Burn in captions<input type="checkbox" name="captions" checked
+          /></label>
+          <button class="primary" id="create">
+            Generate clips <span>→</span>
+          </button>
+          <small id="cost">Up to 3 clips · First episode free</small>
+        </div>
+      </form>
+      <section id="library">
+        <h2>My projects</h2>
+        <div id="projects"></div>
+      </section>
+    </main>
+    <dialog id="access">
+      <button class="close" aria-label="Close">×</button>
+      <form id="auth">
+        <h2 id="title">Sign in</h2>
+        <label
+          >Email<input type="email" name="email" required autocomplete="email"
+        /></label>
+        <label
+          >Password<input
+            type="password"
+            name="password"
+            required
+            minlength="8"
+            maxlength="256"
+            placeholder="At least 8 characters"
+        /></label>
+        <button class="primary" id="submit">Sign in</button>
+        <button type="button" id="switch">Create an account</button>
+      </form>
+    </dialog>
+    <dialog id="profile">
+      <button class="close" aria-label="Close">×</button>
+      <h2>Your account</h2>
+      <p id="email"></p>
+      <p id="balance"></p>
+      <button class="primary" id="buy">Buy 10 episode credits · $19</button>
+      <button id="logout">Sign out</button>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>

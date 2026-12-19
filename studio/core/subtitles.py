@@ -61,14 +61,14 @@ def _collect_word_blocks(transcript, clip_start, clip_end, max_chars=20, max_dur
     character budget is only a proxy for width, and a block that passes it can
     still be wider than the frame.
 
-    Continuation fragments are merged defensively here too, because transcripts
-    from old jobs on disk store unmerged tokens (the leading space is still
-    present, so the boundary signal survives).
+    Merge continuation fragments only within space-delimited segments.
     """
     flat_words = []
     for segment in transcript.get('segments', []):
-        flat_words.extend(segment.get('words', []))
-    flat_words = merge_continuation_words(flat_words)
+        tokens = segment.get('words', [])
+        if any(w['word'].startswith(' ') for w in tokens[1:]):
+            tokens = merge_continuation_words(tokens)
+        flat_words.extend(tokens)
 
     offset = caption_offset_seconds()
     words = []

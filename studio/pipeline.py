@@ -87,6 +87,8 @@ def highlights(transcript, duration, length):
         text = window["text"].lower()
         window["predicted_score"] = len(set(text.split())) + 6 * ("?" in text)
     usable = [w for w in windows if w["end"] - w["start"] >= min(5, duration)]
+    if not usable and transcript["segments"]:
+        usable = [w for w in windows if w["end"] > w["start"] and w["text"]]
     if not usable:
         return [{"start": 0, "end": min(length, duration), "text": ""}]
     return trim_to_best(dedupe_overlapping(usable), 3)

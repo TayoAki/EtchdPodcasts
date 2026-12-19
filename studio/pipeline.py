@@ -79,13 +79,16 @@ def highlights(transcript, duration, length):
         start, end = snap_clip_to_words(start, end, words, duration,
                                         min_duration=1, max_duration=length)
         window.update(start=start, end=end)
+        spoken = [word["text"] for word in words if word["e"] > start and word["s"] < end]
         if words:
-            window["text"] = "".join(
-                word["text"] for word in words if word["e"] > start and word["s"] < end
-            ).strip()
-        # Favor dense, varied conversation and complete questions over silence.
-        text = window["text"].lower()
-        window["predicted_score"] = len(set(text.split())) + 6 * ("?" in text)
+            window["text"] = "".join(spoken).strip()
+        # Whisper already splits unspaced scripts into timed speech units.
+        text = window["text"].casefold()
+        units = text.split()
+        if len(units) == 1 and len(spoken) > 1:
+            units = [token.strip().casefold() for token in spoken if token.strip()]
+        question = any(mark in text for mark in "?？؟")
+        window["predicted_score"] = len(set(units)) + 6 * question
     usable = [w for w in windows if w["end"] - w["start"] >= min(5, duration)]
     if not usable and transcript["segments"]:
         usable = [w for w in windows if w["end"] > w["start"] and w["text"]]
